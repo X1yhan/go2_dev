@@ -42,3 +42,21 @@ class LauncherTests(unittest.TestCase):
             finally:
                 try: os.killpg(leader.pid,signal.SIGKILL)
                 except ProcessLookupError: pass
+
+    def test_task_scripts_need_no_arguments_and_adapt_to_ssh(self):
+        import os
+        import shutil
+        with tempfile.TemporaryDirectory() as directory:
+            scripts = Path(directory)
+            for name in ('run_arm_task', 'start_pick_place', 'start_palletize', 'start_sort'):
+                shutil.copy2(ROOT / 'scripts' / (name + '.sh'), scripts)
+            launcher = scripts / 'start_arm_bench.sh'
+            launcher.write_text('#!/usr/bin/env bash\nprintf "%s\\n" "$@"\n')
+            launcher.chmod(0o755)
+            env = dict(os.environ, DISPLAY='', WAYLAND_DISPLAY='')
+            for name in ('pick_place', 'palletize', 'sort'):
+                start = str(scripts / ('start_' + name + '.sh'))
+                self.assertEqual(subprocess.check_output([start], env=env, text=True).splitlines(),
+                                 ['--task', name, '--headless'])
+                self.assertEqual(subprocess.check_output([start], env=dict(env, DISPLAY=':0'), text=True).splitlines(),
+                                 ['--task', name])

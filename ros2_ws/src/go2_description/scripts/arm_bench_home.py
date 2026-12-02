@@ -13,10 +13,12 @@ from rclpy.action import ActionClient
 from rclpy.node import Node
 from trajectory_msgs.msg import JointTrajectoryPoint
 
+from arm_bench.grippers import PROFILES
+
 ARM_JOINTS = ['joint1', 'joint2', 'joint3', 'joint4',
               'joint5', 'joint6', 'joint7']
 FORWARD = [0.0, 0.8395, 0.0, 1.4442, 0.0, 0.8513, 0.0]
-OPEN = 0.09
+OPEN = PROFILES['parallel_85'].travel
 
 
 class Home(Node):

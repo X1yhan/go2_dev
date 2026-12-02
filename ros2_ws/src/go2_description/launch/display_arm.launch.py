@@ -12,7 +12,7 @@ from launch_ros.actions import Node
 
 DEFAULT_ARM_VARIANT = 'rm_75'
 DEFAULT_CAMERA = 'd435i'
-DEFAULT_GRIPPER = 'ag95'
+DEFAULT_GRIPPER = 'rm75_parallel_85'
 
 
 def _realsense_share_default():

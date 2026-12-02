@@ -18,6 +18,8 @@ import xml.etree.ElementTree as ET
 
 from arm_bench.grippers import PROFILES
 
+NATIVE_GRIPPER = "rm75_parallel_85"
+
 DEFAULT_PLATE_XYZ = '0 0 0.065'
 DEFAULT_CAMERA_XYZ = '0 0.06 -0.02'
 DEFAULT_CAMERA_RPY = '0 -1.5708 0'
@@ -204,7 +206,18 @@ def build(go2_urdf, arm_urdf, go2_share, arm_share,
             root.append(child)
 
     # two-finger gripper on the flange
-    if gripper != 'none' and gripper_simple:
+    if gripper == NATIVE_GRIPPER or (gripper_simple and gripper != 'none' and gripper_profile == 'parallel_85'):
+        share = go2_share or os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+        urdf_path = os.path.join(share, 'urdf', NATIVE_GRIPPER + '.urdf')
+        if not os.path.isfile(urdf_path) and not go2_share:
+            from ament_index_python.packages import get_package_share_directory
+            share = get_package_share_directory('go2_description')
+            urdf_path = os.path.join(share, 'urdf', NATIVE_GRIPPER + '.urdf')
+        tool = ET.parse(urdf_path).getroot()
+        _add_fixed(root, 'tool0_gripper_joint', 'tool0', 'gripper_base_link',
+                   '0 0 0.02', '0 0 0')
+        root.extend(tool)
+    elif gripper != 'none' and gripper_simple:
         _add_fixed(root, 'tool0_gripper_joint', 'tool0', 'gripper_base_link',
                    '0 0 0.02', '0 0 0')
         for child in list(_simple_gripper_children(profile=gripper_profile)):

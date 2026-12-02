@@ -19,6 +19,8 @@ from rclpy.node import Node
 from sensor_msgs.msg import JointState
 from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 
+from arm_bench.grippers import PROFILES
+
 ARM_JOINTS = ['joint1', 'joint2', 'joint3', 'joint4',
               'joint5', 'joint6', 'joint7']
 GRIPPER_JOINTS = ['gripper_finger1_joint', 'gripper_finger2_joint']
@@ -26,7 +28,7 @@ ARM_LIMITS = [(-3.1, 3.1), (-2.268, 2.268), (-3.1, 3.1), (-2.355, 2.355),
               (-3.1, 3.1), (-2.233, 2.233), (-6.28, 6.28)]
 ARM_TOPIC = '/rm_group_controller/joint_trajectory'
 GRIPPER_TOPIC = '/gripper_controller/joint_trajectory'
-OPEN = 0.09
+OPEN = PROFILES['parallel_85'].travel
 CLOSE = 0.0
 ZERO = [0.0] * 7
 FORWARD = [0.0, 0.8395, 0.0, 1.4442, 0.0, 0.8513, 0.0]

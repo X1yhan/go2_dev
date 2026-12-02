@@ -1,0 +1,189 @@
+<?xml version="1.0"?>
+<robot name="rm75_parallel_85">
+  <!--Standalone parallel gripper for the RM75. Tool +Z points towards the workpiece. Units: metres, kilograms.-->
+  <material name="housing">
+    <color rgba="0.12 0.15 0.18 1" />
+  </material>
+  <material name="machined">
+    <color rgba="0.65 0.69 0.74 1" />
+  </material>
+  <material name="pad">
+    <color rgba="0.055 0.06 0.065 1" />
+  </material>
+  <material name="accent">
+    <color rgba="0.10 0.50 0.58 1" />
+  </material>
+  <link name="gripper_base_link">
+    <inertial>
+      <origin xyz="0 0 0.029" rpy="0 0 0" />
+      <mass value="0.80" />
+      <inertia ixx="0.00059" iyy="0.00057" izz="0.00091" ixy="0" ixz="0" iyz="0" />
+    </inertial>
+    <visual name="flange_adapter">
+      <origin xyz="0 0 0.006" rpy="0 0 0" />
+      <geometry>
+        <cylinder radius="0.033" length="0.012" />
+      </geometry>
+      <material name="machined" />
+    </visual>
+    <collision name="flange_adapter">
+      <origin xyz="0 0 0.006" rpy="0 0 0" />
+      <geometry>
+        <cylinder radius="0.033" length="0.012" />
+      </geometry>
+    </collision>
+    <visual name="drive_housing">
+      <origin xyz="0 0 0.032" rpy="0 0 0" />
+      <geometry>
+        <box size="0.076 0.078 0.040" />
+      </geometry>
+      <material name="housing" />
+    </visual>
+    <collision name="drive_housing">
+      <origin xyz="0 0 0.032" rpy="0 0 0" />
+      <geometry>
+        <box size="0.076 0.078 0.040" />
+      </geometry>
+    </collision>
+    <visual name="front_rail">
+      <origin xyz="0 0 0.056" rpy="0 0 0" />
+      <geometry>
+        <box size="0.049 0.088 0.008" />
+      </geometry>
+      <material name="machined" />
+    </visual>
+    <collision name="front_rail">
+      <origin xyz="0 0 0.056" rpy="0 0 0" />
+      <geometry>
+        <box size="0.049 0.088 0.008" />
+      </geometry>
+    </collision>
+    <visual name="side_trim">
+      <origin xyz="0.0385 0 0.037" rpy="0 0 0" />
+      <geometry>
+        <box size="0.001 0.071 0.033" />
+      </geometry>
+      <material name="accent" />
+    </visual>
+  </link>
+  <link name="gripper_finger1_link">
+    <inertial>
+      <origin xyz="0 0.004 0.051" rpy="0 0 0" />
+      <mass value="0.055" />
+      <inertia ixx="0.000052" iyy="0.000055" izz="0.000008" ixy="0" ixz="0" iyz="0" />
+    </inertial>
+    <visual name="slider">
+      <origin xyz="0 0.006 0.010" rpy="0 0 0" />
+      <geometry>
+        <box size="0.038 0.012 0.020" />
+      </geometry>
+      <material name="machined" />
+    </visual>
+    <collision name="slider">
+      <origin xyz="0 0.006 0.010" rpy="0 0 0" />
+      <geometry>
+        <box size="0.038 0.012 0.020" />
+      </geometry>
+    </collision>
+    <visual name="finger_beam">
+      <origin xyz="0 0.006 0.050" rpy="0 0 0" />
+      <geometry>
+        <box size="0.032 0.010 0.070" />
+      </geometry>
+      <material name="machined" />
+    </visual>
+    <collision name="finger_beam">
+      <origin xyz="0 0.006 0.050" rpy="0 0 0" />
+      <geometry>
+        <box size="0.032 0.010 0.070" />
+      </geometry>
+    </collision>
+    <visual name="contact_pad">
+      <origin xyz="0 0.001 0.088" rpy="0 0 0" />
+      <geometry>
+        <box size="0.036 0.014 0.048" />
+      </geometry>
+      <material name="pad" />
+    </visual>
+    <collision name="contact_pad">
+      <origin xyz="0 0.001 0.088" rpy="0 0 0" />
+      <geometry>
+        <box size="0.036 0.014 0.048" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="gripper_finger1_joint" type="prismatic">
+    <parent link="gripper_base_link" />
+    <child link="gripper_finger1_link" />
+    <origin xyz="0 0.009 0.063" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit lower="0" upper="0.0395" effort="100" velocity="0.2" />
+  </joint>
+  <gazebo reference="gripper_finger1_link">
+    <mu1>8.0</mu1>
+    <mu2>8.0</mu2>
+  </gazebo>
+  <link name="gripper_finger2_link">
+    <inertial>
+      <origin xyz="0 -0.004 0.051" rpy="0 0 0" />
+      <mass value="0.055" />
+      <inertia ixx="0.000052" iyy="0.000055" izz="0.000008" ixy="0" ixz="0" iyz="0" />
+    </inertial>
+    <visual name="slider">
+      <origin xyz="0 -0.006 0.010" rpy="0 0 0" />
+      <geometry>
+        <box size="0.038 0.012 0.020" />
+      </geometry>
+      <material name="machined" />
+    </visual>
+    <collision name="slider">
+      <origin xyz="0 -0.006 0.010" rpy="0 0 0" />
+      <geometry>
+        <box size="0.038 0.012 0.020" />
+      </geometry>
+    </collision>
+    <visual name="finger_beam">
+      <origin xyz="0 -0.006 0.050" rpy="0 0 0" />
+      <geometry>
+        <box size="0.032 0.010 0.070" />
+      </geometry>
+      <material name="machined" />
+    </visual>
+    <collision name="finger_beam">
+      <origin xyz="0 -0.006 0.050" rpy="0 0 0" />
+      <geometry>
+        <box size="0.032 0.010 0.070" />
+      </geometry>
+    </collision>
+    <visual name="contact_pad">
+      <origin xyz="0 -0.001 0.088" rpy="0 0 0" />
+      <geometry>
+        <box size="0.036 0.014 0.048" />
+      </geometry>
+      <material name="pad" />
+    </visual>
+    <collision name="contact_pad">
+      <origin xyz="0 -0.001 0.088" rpy="0 0 0" />
+      <geometry>
+        <box size="0.036 0.014 0.048" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="gripper_finger2_joint" type="prismatic">
+    <parent link="gripper_base_link" />
+    <child link="gripper_finger2_link" />
+    <origin xyz="0 -0.009 0.063" rpy="0 0 0" />
+    <axis xyz="0 -1 0" />
+    <limit lower="0" upper="0.0395" effort="100" velocity="0.2" />
+  </joint>
+  <gazebo reference="gripper_finger2_link">
+    <mu1>8.0</mu1>
+    <mu2>8.0</mu2>
+  </gazebo>
+  <link name="gripper_tcp" />
+  <joint name="gripper_tcp_joint" type="fixed">
+    <parent link="gripper_base_link" />
+    <child link="gripper_tcp" />
+    <origin xyz="0 0 0.150" rpy="0 0 0" />
+  </joint>
+</robot>

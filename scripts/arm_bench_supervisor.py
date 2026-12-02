@@ -100,7 +100,6 @@ def main(argv=None):
         sim=spawn('sim',['ros2','launch','go2_description','arm_bench.launch.py',
                         'world:='+str(world_path),
                         'moveit_urdf:='+env['ARM_BENCH_MOVEIT_URDF'],
-                        'gripper_profile:='+('parallel_85' if instruction else 'legacy'),
                         'use_gui:='+str(not args.headless).lower(),
                         'rviz:='+str(not args.headless and not (args.moveit_rviz or args.interactive)).lower(),
                         'view:='+str(not args.headless).lower()])

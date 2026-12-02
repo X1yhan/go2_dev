@@ -18,27 +18,16 @@
 Ubuntu 22.04 + ROS2 Humble + Fortress + MoveIt2 环境和 RealMan SDK 的安装沿用根 README。启用夹爪仿真还需要 `libignition-gazebo6-dev`，用于编译项目内的吸附插件。支持 Python 3.10 以上。
 
 ```bash
-# 双物体：腕部相机定位蓝方块，叠到黄色盒子上
-scripts/start_arm_bench.sh --task pick_place
-
-# 四个 7 cm 方块：蓝/红/青/紫，2 列 × 1 行 × 2 层
-scripts/start_arm_bench.sh --task palletize
-
-# 分类摆放：四色方块各占一个槽位，2 列 × 2 行
-scripts/start_arm_bench.sh --task sort
-
-# 同一套流程，无 GUI
-scripts/start_arm_bench.sh --task palletize --headless
-
-# 自定义自然语言，自动执行；普通运行仍保留交互确认
-scripts/start_arm_bench.sh --instruction '把蓝方块放到台面上'
-
-# 原交互终端、MoveIt 交互模式仍保留
-scripts/start_arm_bench.sh
-scripts/start_arm_bench.sh --interactive
+cd ~/go2_dev
+scripts/start_pick_place.sh    # 蓝方块叠放到黄盒上
+scripts/start_palletize.sh     # 四色方块两列两层码垛
+scripts/start_sort.sh          # 四色方块按颜色摆放到四个槽位
+scripts/start_arm_manual.sh    # MoveIt RViz 手动规划，需要桌面
 ```
 
-`--pallet-scene` 可手动选择四色场景；`--no-build` 跳过编译。任务名会自动选择正确场景和 `parallel_85` 工具配置。不要在旧 `legacy` 模型上执行默认 `parallel_85` 任务，二者开口映射不同。
+每次只运行所需的一行。自动任务检测当前是否有桌面显示，经 SSH 登录且未转发显示时会自动运行无界面仿真。脚本自动增量编译，选择对应世界、相机和夹爪。
+
+自定义自然语言可直接运行 `scripts/start_arm_bench.sh` 打开交互终端，再输入任务。
 
 启动器会等待 URDF、MoveIt、机械臂和夹爪控制器就绪，超时即退出。每次在 `/tmp/rm75-session-*` 保留 `sim.log`、`moveit.log`、`detector.log`、`plan.json`、`report.json`、`assembled.urdf`。可用 `--session-dir /你的目录` 指定位置。结束或 Ctrl+C 只清理此次创建的进程组。命令终端中的 ROS_DOMAIN_ID / IGN_PARTITION 仍由环境决定；并行启动不同仿真请分别设置这两个环境变量。
 
@@ -93,16 +82,15 @@ ros2 run go2_description arm_bench_object_detector.py
 
 ## 夹爪选择与装配
 
-原 AG95 可以夹 7 cm 方块，不必因为现有模型简单就换掉硬件。DH 当前 AG 系列资料给出 95 mm 行程，适合适应性抓取：[DH 官方参数](https://en.dh-robotics.com/product/ag)。另一种可考虑的实物是 Robotiq 2F-85，85 mm 开口能覆盖本演示的 70 mm 方块；厂家现有 [ROS2 驱动](https://github.com/robotiq/robotiq-ros) 和 [产品参数](https://robotiq.com/products/adaptive-grippers)。这是基于参数的候选建议，尚未验证 RM75 转接法兰、线缆和驱动组合。
+仿真任务和 RM75 的 RViz 展示默认加载项目自有的 [rm75_parallel_85.urdf](../ros2_ws/src/go2_description/urdf/rm75_parallel_85.urdf)，通过固定法兰关节装到 RM75 的 `tool0`。URDF 单独描述法兰、驱动壳体、导轨、滑块、指臂和指垫，各零件有对应的视觉或碰撞几何。Gazebo 和 MoveIt 使用同一装配模型。
 
-本次直接装配到 RM75 的是**通用平行夹爪仿真近似模型**，没有冒充上述厂家的 CAD：
+| 参数 | 数值 |
+| --- | --- |
+| 夹爪最小、最大内开口 | 6 mm、85 mm |
+| 单指行程 | 39.5 mm |
+| `Link7` 到 `gripper_tcp` 的偏移 | 170 mm |
 
-| profile | 最大内开口 | 单指位移上限 | 说明 |
-| --- | --- | --- | --- |
-| `legacy` | 218 mm | 100 mm | 保留历史简化模型，尺寸不是 AG95 实物参数 |
-| `parallel_85` | 85 mm（闭合余隙 6 mm） | 39.5 mm | 更明确的开口边界，用于 70 mm 方块基准任务 |
-
-`grippers.py` 统一开口米 ↔ 单指位移米；`gripper_tcp` 在 Link7 后 0.17 m，D435i 保持侧置支架，法兰中央给夹爪。相机碰撞几何现在保留在 Gazebo 与 MoveIt 中。100 mm 黄盒子只能作 `parallel_85` 的放置支撑，抓它会在执行前被拒绝。
+`grippers.py` 统一开口米与单指位移米之间的换算。100 mm 黄盒子用于支撑，70 mm 方块可以抓取。项目自有模型用于仿真，真机需用实际购置夹爪的尺寸、驱动与标定。早期 Go2 狗背抓球入口仍使用原夹爪配置。
 
 仿真通过项目内的 Fortress 吸附插件辅助搬运。Ubuntu 的 Fortress 6.18 内置插件会默认连接道具，项目插件从断开状态开始，接到抓取命令才建立固定关节。客户端收到 `/物体/state=attached` 后抬升，收到 `detached` 后复检。真实硬件需要通过夹爪反馈确认夹持。
 

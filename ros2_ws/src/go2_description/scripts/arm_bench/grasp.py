@@ -76,7 +76,7 @@ class VisualGrasp(Node):
             'arm_bench_visual_grasp',
             parameter_overrides=[Parameter('use_sim_time', value=True)] + list(parameter_overrides or []))
         self.declare_parameter('target_class', 'blue_cube')
-        self.declare_parameter('gripper_profile', 'legacy')
+        self.declare_parameter('gripper_profile', 'parallel_85')
         self.declare_parameter('use_table_prior', True)
         self.declare_parameter('simulation_attach', True)
         self.declare_parameter('detections_topic', '/arm/vision/detections')

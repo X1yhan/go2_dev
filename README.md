@@ -5,7 +5,8 @@ Unitree Go2 EDU 的 ROS2 仿真、视觉与机械臂开发工程。
 > **RM75 视觉语言操作更新（2026-12-02）**：抓放、分类摆放、四色方块两层码垛、
 > 任务 JSON 与失败报告、同步 RGB-D、示教记录和可选 SmolVLA 评估入口，见
 > [RM75 任务手册](docs/rm75_tasks.md)。新任务一键运行：
-> `scripts/start_arm_bench.sh --task palletize`；离线检查：`scripts/check_project.sh`。
+> `scripts/start_palletize.sh`。抓放和分类分别运行 `scripts/start_pick_place.sh`、
+> `scripts/start_sort.sh`，都无需参数。离线检查：`scripts/check_project.sh`。
 > 以下历史章节中的四物体/红球描述不完全对应当前双物体或四色方块场景，
 > 新入口、工具配置与验证边界以任务手册为准。
 

@@ -30,7 +30,7 @@ GRIPPER_JOINTS = ['gripper_finger1_joint', 'gripper_finger2_joint']
 
 DEFAULT_ARM_VARIANT = 'rm_75'
 DEFAULT_CAMERA = 'd435i'
-DEFAULT_GRIPPER = 'ag95'
+DEFAULT_GRIPPER = 'rm75_parallel_85'
 DEFAULT_WORLD_NAME = 'arm_bench'
 MODEL_NAME = 'arm_bench'
 CAMERA_TOPIC = '/arm/camera'
@@ -178,6 +178,9 @@ def generate_launch_description():
         variant = _arg(context, 'arm_variant')
         camera = _arg(context, 'camera')
         gripper = _arg(context, 'gripper')
+        profile = _arg(context, 'gripper_profile')
+        if gripper == DEFAULT_GRIPPER and profile == 'legacy':
+            gripper = 'ag95'
         arm_share = os.path.join(arm_root, 'rm_description')
         arm_urdf = os.path.join(arm_share, 'urdf', variant + '.urdf')
         if not os.path.exists(arm_urdf):
@@ -186,6 +189,7 @@ def generate_launch_description():
         command = [
             sys.executable, builder,
             '--standalone',
+            '--go2-share', pkg_share,
             '--arm-urdf', arm_urdf,
             '--arm-share', arm_share,
             '--tool-xyz', _arg(context, 'tool_xyz'),
@@ -194,7 +198,7 @@ def generate_launch_description():
             '--camera-xyz', _arg(context, 'camera_xyz'),
             '--camera-rpy', _arg(context, 'camera_rpy'),
             '--gripper', gripper,
-            '--gripper-profile', _arg(context, 'gripper_profile'),
+            '--gripper-profile', profile,
             '--gripper-xyz', _arg(context, 'gripper_xyz'),
             '--gripper-rpy', _arg(context, 'gripper_rpy'),
         ]
@@ -360,10 +364,10 @@ def generate_launch_description():
         DeclareLaunchArgument('camera_clip_far', default_value='10.0'),
         DeclareLaunchArgument('camera_visualize', default_value='false',
                               description='Show camera image in Gazebo GUI'),
-        DeclareLaunchArgument('gripper_profile', default_value='legacy',
+        DeclareLaunchArgument('gripper_profile', default_value='parallel_85',
                               description='legacy | parallel_85 (simulation approximation)'),
         DeclareLaunchArgument('gripper', default_value=DEFAULT_GRIPPER,
-                              description='none | ag95 | ag145'),
+                              description='rm75_parallel_85 | none | ag95 | ag145'),
         DeclareLaunchArgument('gripper_xyz', default_value='0 0 0'),
         DeclareLaunchArgument('gripper_rpy', default_value='0 -1.5708 0'),
         DeclareLaunchArgument('gripper_share',

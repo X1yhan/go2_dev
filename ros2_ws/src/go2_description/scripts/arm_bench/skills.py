@@ -24,6 +24,9 @@ from sensor_msgs.msg import JointState
 from shape_msgs.msg import SolidPrimitive
 from trajectory_msgs.msg import JointTrajectoryPoint
 
+from arm_bench.execution import trajectory_times
+from arm_bench.objects import OBJECTS
+from std_msgs.msg import String
 from arm_bench.constants import (ARM_JOINTS, BASE_FRAME, DOWN_Q,
                                  GRIPPER_JOINTS, TIP_LINK)
 
@@ -35,8 +38,10 @@ ARM_ACTION = '/rm_group_controller/follow_joint_trajectory'
 PLANNING_ATTEMPTS = 20
 PLANNING_TIME = 8.0
 SCALING = 0.05
+POSE_SCALING = 0.12
+CARTESIAN_SCALING = 0.25
 ORIENTATION_TOLERANCE = 0.05
-MIN_CARTESIAN_FRACTION = 0.85
+MIN_CARTESIAN_FRACTION = 0.995
 
 # IK seeds: current posture plus a few perturbations, so the solver can
 # return a nearby branch instead of a far wrist/elbow flip.
@@ -54,6 +59,11 @@ class ArmSkills:
         self.move = ActionClient(node, MoveGroup, MOVE_ACTION)
         self.grip = ActionClient(node, FollowJointTrajectory, GRIPPER_ACTION)
         self.arm = ActionClient(node, FollowJointTrajectory, ARM_ACTION)
+        self.attachment_states = {}
+        self._attachment_subs = [node.create_subscription(
+            String, '/%s/state' % cfg['model'],
+            lambda msg, model=cfg['model']: self.attachment_states.__setitem__(model, msg.data), 10)
+            for cfg in OBJECTS.values()]
 
     # -- helpers ---------------------------------------------------------
     def pose(self, position, quat=DOWN_Q):
@@ -65,25 +75,58 @@ class ArmSkills:
         return msg
 
     def send(self, client, goal, success_val):
-        """Wait for an action server, send, wait for the result code."""
+        """Execute one action; cancel active or late-accepted goals on failure."""
         if not client.wait_for_server(timeout_sec=20):
             return False
         future = client.send_goal_async(goal)
-        deadline = time.time() + 10.0
-        while time.time() < deadline and not future.done():
-            rclpy.spin_once(self.node, timeout_sec=0.1)
-        handle = future.result() if future.done() else None
-        if handle is None or not handle.accepted:
-            return False
-        result = handle.get_result_async()
-        deadline = time.time() + 60.0
-        while time.time() < deadline and not result.done():
-            rclpy.spin_once(self.node, timeout_sec=0.1)
-        if not result.done():
-            return False
-        code = result.result().result.error_code
-        return (code.val == success_val) if hasattr(code, 'val') \
-            else (code == success_val)
+        handle = None
+        complete = False
+        try:
+            deadline = time.monotonic() + 10.
+            while time.monotonic() < deadline and not future.done():
+                rclpy.spin_once(self.node, timeout_sec=.1)
+            if not future.done():
+                return False
+            handle = future.result()
+            if handle is None or not handle.accepted:
+                complete = True
+                return False
+            result = handle.get_result_async()
+            timeout = 90.
+            if hasattr(goal, 'trajectory') and goal.trajectory.points:
+                duration = goal.trajectory.points[-1].time_from_start
+                timeout = max(timeout, duration.sec + duration.nanosec*1e-9 + 20.)
+            deadline = time.monotonic() + timeout
+            while time.monotonic() < deadline and not result.done():
+                rclpy.spin_once(self.node, timeout_sec=.1)
+            if not result.done():
+                return False
+            outcome = result.result()
+            complete = True
+            if outcome is None or outcome.status != 4:  # STATUS_SUCCEEDED
+                return False
+            code = outcome.result.error_code
+            return (code.val == success_val) if hasattr(code, 'val') else code == success_val
+        finally:
+            if not complete:
+                if handle is not None and handle.accepted:
+                    cancel = handle.cancel_goal_async()
+                    rclpy.spin_until_future_complete(self.node, cancel, timeout_sec=3.)
+                    # Wait for a terminal action state before destroying the node.
+                    stopped = handle.get_result_async()
+                    rclpy.spin_until_future_complete(self.node, stopped, timeout_sec=5.)
+                    if not stopped.done():
+                        self.node.get_logger().error('action cancellation unconfirmed; controller may still be moving')
+                elif not future.done():
+                    # Acceptance may arrive after our deadline. Keep spinning
+                    # briefly to cancel it rather than abandoning a moving goal.
+                    def cancel_late(done):
+                        late = done.result()
+                        if late is not None and late.accepted:
+                            late.cancel_goal_async()
+                    future.add_done_callback(cancel_late)
+                    rclpy.spin_until_future_complete(self.node, future, timeout_sec=5.)
+                    self.node.get_logger().error('goal acceptance timed out; stop controller if its state is unknown')
 
     def current_joints(self):
         return [float(self.joint_positions.get(joint, 0.0))
@@ -114,8 +157,8 @@ class ArmSkills:
         req.group_name = 'rm_group'
         req.num_planning_attempts = PLANNING_ATTEMPTS
         req.allowed_planning_time = PLANNING_TIME
-        req.max_velocity_scaling_factor = SCALING
-        req.max_acceleration_scaling_factor = SCALING
+        req.max_velocity_scaling_factor = POSE_SCALING
+        req.max_acceleration_scaling_factor = POSE_SCALING
         region = BoundingVolume()
         sphere = SolidPrimitive()
         sphere.type = SolidPrimitive.SPHERE
@@ -236,7 +279,7 @@ class ArmSkills:
         return self.send(self.arm, goal, 0)
 
     def cartesian(self, waypoints, avoid_collisions=True,
-                  start_positions=None):
+                  start_positions=None, keep_orientation=False):
         """Straight-line TCP path; returns (ok, fraction)."""
         client = self.node.create_client(GetCartesianPath,
                                          '/compute_cartesian_path')
@@ -247,13 +290,24 @@ class ArmSkills:
         request.group_name = 'rm_group'
         request.link_name = TIP_LINK
         request.max_step = 0.005
-        request.jump_threshold = 0.0
+        request.jump_threshold = 5.0
+        request.revolute_jump_threshold = 0.40
         request.avoid_collisions = avoid_collisions
-        request.max_velocity_scaling_factor = SCALING
-        request.max_acceleration_scaling_factor = SCALING
-        request.waypoints = [self.pose(point) for point in waypoints]
+        # Humble's GetCartesianPath does not expose scaling fields.
+        orientation = DOWN_Q
+        if keep_orientation:
+            try:
+                transform = self.tf_buffer.lookup_transform(BASE_FRAME, TIP_LINK, Time())
+            except Exception as exc:
+                self.node.get_logger().warn('cannot preserve retreat orientation: %s' % exc)
+                return False, 0.0
+            rotation = transform.transform.rotation
+            orientation = (rotation.x, rotation.y, rotation.z, rotation.w)
+        request.waypoints = [self.pose(point, orientation) for point in waypoints]
+        request.start_state.is_diff = True
         if start_positions is not None:
             robot_state = RobotState()
+            robot_state.is_diff = True
             joint_state = JointState()
             joint_state.name = ARM_JOINTS + GRIPPER_JOINTS
             joint_state.position = [float(v) for v in start_positions] + \
@@ -273,7 +327,15 @@ class ArmSkills:
             return False, response.fraction
         goal = FollowJointTrajectory.Goal()
         goal.trajectory.joint_names = list(trajectory.joint_names)
-        for point in trajectory.points:
+        original = [p.time_from_start.sec + p.time_from_start.nanosec * 1e-9 for p in trajectory.points]
+        times = trajectory_times([p.positions for p in trajectory.points], original, scaling=CARTESIAN_SCALING)
+        for point, seconds in zip(trajectory.points, times):
+            point.time_from_start.sec = int(seconds)
+            point.time_from_start.nanosec = int((seconds - int(seconds))*1e9)
+            # The local segment durations can stretch by different factors.
+            # Let the controller interpolate from positions and retimed stamps.
+            point.velocities = []
+            point.accelerations = []
             goal.trajectory.points.append(point)
         goal.trajectory.header = trajectory.header
         return self.send(self.arm, goal, 0), response.fraction
@@ -317,14 +379,28 @@ class ArmSkills:
         `model` is the world model the DetachableJoint plugin was created
         for; the plugin listens on /<model>/attach and /<model>/detach.
         """
+        if action not in ('attach', 'detach') or not model.replace('_', '').isalnum():
+            raise ValueError('invalid simulation attachment request')
         topic = '/%s/%s' % (model, action)
-        try:
-            subprocess.run(
-                ['ign', 'topic', '-t', topic,
-                 '-m', 'ignition.msgs.Empty', '-p', 'unused: true'],
-                check=True, capture_output=True, timeout=5)
-            return True
-        except Exception as exc:  # noqa: BLE001
-            self.node.get_logger().warn(
-                'detachable %s failed: %s' % (action, exc))
-            return False
+        expected = 'attached' if action == 'attach' else 'detached'
+        # Startup detach is best effort for absent props. The bench plugin
+        # already starts detached. After attach, release requires an ack.
+        startup_detach = action == 'detach' and model not in self.attachment_states
+        for _ in range(1 if startup_detach else 3):
+            try:
+                subprocess.run(
+                    ['ign', 'topic', '-t', topic,
+                     '-m', 'ignition.msgs.Empty', '-p', 'unused: true'],
+                    check=True, capture_output=True, timeout=5)
+            except (OSError, subprocess.SubprocessError) as exc:
+                self.node.get_logger().warn('simulation %s publish failed: %s' % (action, exc))
+                continue
+            if startup_detach:
+                return True
+            deadline = time.monotonic() + 2.5
+            while time.monotonic() < deadline:
+                rclpy.spin_once(self.node, timeout_sec=.05)
+                if self.attachment_states.get(model) == expected:
+                    return True
+        self.node.get_logger().error('simulation %s state not acknowledged for %s' % (action, model))
+        return False

@@ -12,8 +12,8 @@ import time
 
 import rclpy
 from geometry_msgs.msg import Pose
-from moveit_msgs.msg import CollisionObject, PlanningScene
-from moveit_msgs.srv import ApplyPlanningScene
+from moveit_msgs.msg import AttachedCollisionObject, CollisionObject, PlanningScene, PlanningSceneComponents
+from moveit_msgs.srv import ApplyPlanningScene, GetPlanningScene
 from shape_msgs.msg import SolidPrimitive
 
 from arm_bench.constants import BASE_FRAME
@@ -88,6 +88,23 @@ class SceneClient:
     def __init__(self, node, service=APPLY_SERVICE):
         self.node = node
         self.client = node.create_client(ApplyPlanningScene, service)
+        self.query = node.create_client(GetPlanningScene, '/get_planning_scene')
+
+    def world_ids(self):
+        if not self.query.wait_for_service(timeout_sec=5.):
+            return None
+        request = GetPlanningScene.Request()
+        request.components.components = PlanningSceneComponents.WORLD_OBJECT_NAMES
+        future = self.query.call_async(request)
+        rclpy.spin_until_future_complete(self.node, future, timeout_sec=5.)
+        if not future.done():
+            future.cancel()
+            return None
+        response = future.result()
+        if response is None:
+            return None
+        return {obj.id for obj in response.scene.world.collision_objects}
+
 
     def apply(self, scene, timeout=5.0, wait=10.0):
         """Send one diff scene; True if the call completed."""
@@ -99,4 +116,23 @@ class SceneClient:
         deadline = time.time() + timeout
         while time.time() < deadline and not future.done():
             rclpy.spin_once(self.node, timeout_sec=0.1)
-        return future.done()
+        if not future.done():
+            future.cancel()
+            return False
+        response = future.result()
+        return response is not None and bool(response.success)
+
+
+def attachment(cfg, grip_offset, remove=False):
+    """Collision geometry travels with Link7, including the held workpiece."""
+    attached = AttachedCollisionObject()
+    attached.link_name = 'Link7'
+    attached.touch_links = ['Link7', 'tool0', 'gripper_base_link',
+                            'gripper_finger1_link', 'gripper_finger2_link']
+    attached.object = (removal(cfg['model'], 'Link7') if remove else
+                       collision_object(cfg['model'], cfg['shape'], cfg['dims'],
+                                        pose((0., 0., grip_offset)), 'Link7'))
+    scene = diff_scene([])
+    scene.robot_state.is_diff = True
+    scene.robot_state.attached_collision_objects = [attached]
+    return scene

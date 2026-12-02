@@ -18,6 +18,9 @@ import re
 from arm_bench.objects import DEFAULT_PLACE_XY, LABEL_CN, OBJECTS
 
 ALIASES = [
+    ('红色方块', 'red_cube'), ('红方块', 'red_cube'),
+    ('青色方块', 'cyan_cube'), ('青方块', 'cyan_cube'),
+    ('紫色方块', 'purple_cube'), ('紫方块', 'purple_cube'),
     ('蓝色的方块', 'blue_cube'), ('蓝色方块', 'blue_cube'),
     ('蓝色立方体', 'blue_cube'), ('蓝色的正方体', 'blue_cube'),
     ('蓝色正方体', 'blue_cube'), ('蓝方块', 'blue_cube'),
@@ -192,8 +195,9 @@ def parse_command(line):
         return 'stop', None
     if any(word in text for word in QUERY_WORDS):
         return 'query', None
-    if any(colour in text for colour in OTHER_COLOURS) and _mentions(text):
-        raise CommandError('这个场景里只有蓝方块和黄盒子')
+    if any(colour in text for colour in OTHER_COLOURS) and not any(
+            label in ('red_cube', 'cyan_cube', 'purple_cube') for _, _, label in _mentions(text)):
+        raise CommandError('颜色不在已配置物体表中')
 
     parts = []
     for chunk in re.split(r'(?:然后|接着|；|;)', text):

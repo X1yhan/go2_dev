@@ -68,7 +68,7 @@ def test_language():
 
 
 def test_objects():
-    check('labels', sorted(objects.OBJECTS), ['blue_cube', 'yellow_box'])
+    check('labels', sorted(objects.OBJECTS), ['blue_cube', 'cyan_cube', 'purple_cube', 'red_cube', 'yellow_box'])
     check('model', objects.OBJECTS['blue_cube']['model'], 'blue_cube')
     check_near('cube_half', objects.OBJECTS['blue_cube']['half_height'], 0.035)
     check_near('held_cube', objects.held_width(objects.OBJECTS['blue_cube']), 0.07)

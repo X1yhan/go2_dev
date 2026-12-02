@@ -31,10 +31,10 @@ def bbox_slices(bbox, shape):
     """(u, v, bw, bh) + image shape -> clamped (u0, u1, v0, v1)."""
     u, v, bw, bh = bbox
     height, width = shape[:2]
-    u0 = max(int(u - bw / 2.0), 0)
-    u1 = min(int(u + bw / 2.0) + 1, width)
-    v0 = max(int(v - bh / 2.0), 0)
-    v1 = min(int(v + bh / 2.0) + 1, height)
+    u0 = min(width, max(int(u - bw / 2.0), 0))
+    u1 = max(0, min(int(u + bw / 2.0) + 1, width))
+    v0 = min(height, max(int(v - bh / 2.0), 0))
+    v1 = max(0, min(int(v + bh / 2.0) + 1, height))
     return u0, u1, v0, v1
 
 
@@ -56,7 +56,7 @@ def measure(depth, bbox, shape_kind, mask=None,
     usable = np.isfinite(patch) & (patch > depth_min) & (patch < depth_max)
     if mask is not None:
         usable &= mask[v0:v1, u0:u1] > 0
-    if not np.any(usable):
+    if np.count_nonzero(usable) < max(8, int(patch.size * .05)):
         return None
 
     if shape_kind == 'sphere':
@@ -80,3 +80,27 @@ def draw_detection(bgr, bbox, text, colour=(0, 255, 0)):
     cv2.putText(bgr, text, (x1, y1 - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
                 colour, 1)
     return bgr
+
+
+def top_surface_center(depth, bbox, mask, intrinsics, translation, quaternion):
+    """Fit the top surface of an upright tabletop object in base coordinates."""
+    u0, u1, v0, v1 = bbox_slices(bbox, depth.shape)
+    patch = depth[v0:v1, u0:u1]
+    usable = np.isfinite(patch) & (mask[v0:v1, u0:u1] > 0)
+    rows, cols = np.nonzero(usable)
+    if len(rows) < 20:
+        return None
+    z = patch[rows, cols].astype(float)
+    fx, fy, cx, cy = intrinsics[0], intrinsics[4], intrinsics[2], intrinsics[5]
+    camera = np.column_stack(((cols + u0 - cx) * z / fx,
+                              (rows + v0 - cy) * z / fy, z))
+    q = np.asarray(quaternion[:3])
+    cross = 2 * np.cross(q, camera)
+    base = camera + quaternion[3] * cross + np.cross(q, cross) + translation
+    top = np.percentile(base[:, 2], 90)
+    face = base[np.abs(base[:, 2] - top) <= .005]
+    if len(face) < max(12, len(base) * .10):
+        return None
+    lower, upper = np.percentile(face[:, :2], [5, 95], axis=0)
+    center = (lower + upper) / 2
+    return float(center[0]), float(center[1]), float(np.median(face[:, 2]))

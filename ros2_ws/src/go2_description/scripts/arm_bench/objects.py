@@ -31,9 +31,16 @@ OBJECTS = {
     },
 }
 
+# Additional uniquely coloured cubes only appear in arm_pallet.sdf.
+for _label, _xy in {'red_cube': (.29, -.11), 'cyan_cube': (.19, .02),
+                    'purple_cube': (.30, .02)}.items():
+    OBJECTS[_label] = dict(OBJECTS['blue_cube'], model=_label,
+                           default=(*_xy, .035))
+
 LABEL_CN = {
     'blue_cube': '蓝方块',
     'yellow_box': '黄盒子',
+    'red_cube': '红方块', 'cyan_cube': '青方块', 'purple_cube': '紫方块',
 }
 
 # Where place_mode=on_table puts the object, in base_link, on the table

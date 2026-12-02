@@ -23,6 +23,7 @@ from sensor_msgs.msg import Image
 from vision_msgs.msg import (BoundingBox2D, Detection2D, Detection2DArray,
                              ObjectHypothesisWithPose)
 
+from arm_bench.rgbd import depth_metres, stamp_seconds
 from arm_bench.palette import DRAW_COLORS, HSV_RANGES, MAX_DEPTH
 
 
@@ -49,6 +50,7 @@ class ObjectDetector(Node):
 
         self.bridge = CvBridge()
         self.depth = None
+        self.depth_stamp = None
         self.pub = self.create_publisher(Detection2DArray, det_topic, 10)
         self.debug_pub = self.create_publisher(Image, debug_topic, 10)
         self.create_subscription(Image, self.image_topic,
@@ -62,7 +64,12 @@ class ObjectDetector(Node):
             (self.image_topic, self.depth_topic, det_topic))
 
     def on_depth(self, msg):
-        self.depth = self.bridge.imgmsg_to_cv2(msg, '32FC1')
+        try:
+            self.depth = depth_metres(self.bridge.imgmsg_to_cv2(msg, 'passthrough'), msg.encoding)
+            self.depth_stamp = stamp_seconds(msg.header.stamp)
+        except ValueError as exc:
+            self.depth = None
+            self.get_logger().warn(str(exc), throttle_duration_sec=2.)
 
     def _depth_median(self, u, v, bw, bh):
         if self.depth is None:
@@ -154,14 +161,18 @@ class ObjectDetector(Node):
 
     def on_image(self, msg):
         bgr = self.bridge.imgmsg_to_cv2(msg, 'bgr8')
+        if (self.depth is None or self.depth.shape != bgr.shape[:2] or
+                abs(stamp_seconds(msg.header.stamp) - self.depth_stamp) > .08):
+            return
         out = Detection2DArray()
         out.header = msg.header
         annotated = bgr.copy() if self.publish_debug else None
         names = self._detect(bgr, out, annotated)
         self.pub.publish(out)
         if annotated is not None:
-            self.debug_pub.publish(
-                self.bridge.cv2_to_imgmsg(annotated, 'bgr8'))
+            debug = self.bridge.cv2_to_imgmsg(annotated, 'bgr8')
+            debug.header = msg.header
+            self.debug_pub.publish(debug)
         self._n += 1
         if self._n % 30 == 0:
             fps = self._n / max(time.time() - self._t0, 1e-6)

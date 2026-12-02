@@ -104,7 +104,7 @@ def _sensor_xml(width, height, fps, hfov, near, far, visualize):
 
 
 def _gz_robot_description(urdf, pkg_share, gripper, camera, width, height,
-                          fps, hfov, near, far, visualize):
+                          fps, hfov, near, far, visualize, grasp_models=("blue_cube",)):
     joints = ARM_JOINTS + (GRIPPER_JOINTS if gripper != 'none' else [])
     controller_yaml = os.path.join(pkg_share, 'config', 'arm_controllers.yaml')
 
@@ -141,25 +141,16 @@ def _gz_robot_description(urdf, pkg_share, gripper, camera, width, height,
 
     extra = ''.join(ros2_control) + plugin + gravity_off
     if gripper != 'none':
-        # Keep the grasped target rigidly attached to the gripper while the
-        # arm moves.  The DetachableJoint is released again at place time.
-        # NOTE: the parent link must be one that survives the URDF -> SDF
-        # conversion.  gazebo merges the fixed gripper_base_link into Link7,
-        # so naming gripper_base_link here makes the plugin fail with
-        # "[Err] Link with name gripper_base_link not found" and the target
-        # is then held by friction only.
-        extra += (
-            '<gazebo>'
-            '<plugin filename="ignition-gazebo-detachable-joint-system" '
-            'name="ignition::gazebo::systems::DetachableJoint">'
-            '<parent_link>Link7</parent_link>'
-            '<child_model>blue_cube</child_model>'
-            '<child_link>link</child_link>'
-            '<detach_topic>/blue_cube/detach</detach_topic>'
-            '<attach_topic>/blue_cube/attach</attach_topic>'
-            '<output_topic>/blue_cube/state</output_topic>'
-            '</plugin></gazebo>'
-        )
+        for model in grasp_models:
+            extra += (
+                '<gazebo><plugin filename="libarm_bench_grasp_system.so" '
+                'name="go2_description::ArmBenchGraspSystem">'
+                '<parent_link>Link7</parent_link>'
+                f'<child_model>{model}</child_model><child_link>link</child_link>'
+                f'<detach_topic>/{model}/detach</detach_topic>'
+                f'<attach_topic>/{model}/attach</attach_topic>'
+                f'<output_topic>/{model}/state</output_topic>'
+                '</plugin></gazebo>')
     if camera != 'none':
         extra += _sensor_xml(width, height, fps, hfov, near, far, visualize)
     return urdf.replace('</robot>', extra + '</robot>')
@@ -175,9 +166,11 @@ def generate_launch_description():
                                       'ros2_rm_robot'))
 
     gz_plugin_path = os.path.join(get_package_prefix('gz_ros2_control'), 'lib')
+    bench_plugin_path = os.path.join(prefix, 'lib')
+    plugin_paths = os.pathsep.join((bench_plugin_path, gz_plugin_path))
     gz_env = {
-        'IGN_GAZEBO_SYSTEM_PLUGIN_PATH': gz_plugin_path,
-        'GZ_SIM_SYSTEM_PLUGIN_PATH': gz_plugin_path,
+        name: os.pathsep.join(filter(None, (plugin_paths, os.environ.get(name))))
+        for name in ('IGN_GAZEBO_SYSTEM_PLUGIN_PATH', 'GZ_SIM_SYSTEM_PLUGIN_PATH')
     }
 
     def _robot_nodes(context):
@@ -201,6 +194,7 @@ def generate_launch_description():
             '--camera-xyz', _arg(context, 'camera_xyz'),
             '--camera-rpy', _arg(context, 'camera_rpy'),
             '--gripper', gripper,
+            '--gripper-profile', _arg(context, 'gripper_profile'),
             '--gripper-xyz', _arg(context, 'gripper_xyz'),
             '--gripper-rpy', _arg(context, 'gripper_rpy'),
         ]
@@ -213,20 +207,26 @@ def generate_launch_description():
         if gripper != 'none' and _truthy(context, 'gripper_simple'):
             command += ['--gripper-simple']
 
+        world_root = ET.parse(_arg(context, 'world')).getroot()
+        grasp_models = [model.get('name') for model in world_root.findall('world/model')
+                        if model.get('name', '').endswith(('_cube', '_box'))]
+        if gripper != 'none' and grasp_models and not os.path.isfile(
+                os.path.join(bench_plugin_path, 'libarm_bench_grasp_system.so')):
+            raise RuntimeError('missing bench grasp system: install libignition-gazebo6-dev and rebuild go2_description')
         result = subprocess.run(command, capture_output=True, text=True,
                                 check=True)
         moveit_urdf_path = _arg(context, 'moveit_urdf')
         if moveit_urdf_path:
             with open(os.path.expanduser(moveit_urdf_path), 'w') as fh:
-                fh.write(_strip_world(_strip_camera_collisions(result.stdout)))
+                fh.write(_strip_world(result.stdout))
         urdf = _gz_robot_description(
-            _strip_camera_collisions(result.stdout),
+            result.stdout,
             pkg_share, gripper, camera,
             _arg(context, 'camera_width'), _arg(context, 'camera_height'),
             _arg(context, 'camera_fps'), _arg(context, 'camera_hfov'),
             _arg(context, 'camera_clip_near'),
             _arg(context, 'camera_clip_far'),
-            _arg(context, 'camera_visualize'))
+            _arg(context, 'camera_visualize'), grasp_models)
 
         nodes = [
             Node(
@@ -260,11 +260,11 @@ def generate_launch_description():
                 '[ignition.msgs.CameraInfo',
                 f'{CAMERA_TOPIC}/points@sensor_msgs/msg/PointCloud2'
                 '[ignition.msgs.PointCloudPacked',
-                '/model/blue_cube/odometry@nav_msgs/msg/Odometry'
-                '[ignition.msgs.Odometry',
-                '/model/yellow_box/odometry@nav_msgs/msg/Odometry'
-                '[ignition.msgs.Odometry',
             ]
+            bridge_args += [f'/model/{model}/odometry@nav_msgs/msg/Odometry[ignition.msgs.Odometry'
+                            for model in grasp_models]
+            bridge_args += [f'/{model}/state@std_msgs/msg/String[ignition.msgs.StringMsg'
+                            for model in grasp_models]
             nodes.append(TimerAction(period=2.0, actions=[
                 Node(
                     package='ros_gz_bridge',
@@ -360,6 +360,8 @@ def generate_launch_description():
         DeclareLaunchArgument('camera_clip_far', default_value='10.0'),
         DeclareLaunchArgument('camera_visualize', default_value='false',
                               description='Show camera image in Gazebo GUI'),
+        DeclareLaunchArgument('gripper_profile', default_value='legacy',
+                              description='legacy | parallel_85 (simulation approximation)'),
         DeclareLaunchArgument('gripper', default_value=DEFAULT_GRIPPER,
                               description='none | ag95 | ag145'),
         DeclareLaunchArgument('gripper_xyz', default_value='0 0 0'),

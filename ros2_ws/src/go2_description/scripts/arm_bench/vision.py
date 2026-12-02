@@ -18,6 +18,7 @@ from std_msgs.msg import ColorRGBA
 from visualization_msgs.msg import Marker
 
 from arm_bench import detection, geometry
+from arm_bench.rgbd import depth_metres, valid_frame_set, stamp_seconds
 from arm_bench.constants import BASE_FRAME, CAMERA_FRAME
 from arm_bench.objects import OBJECTS
 
@@ -79,16 +80,40 @@ class VisionFrontend:
                     self.detections))
 
     def fresh(self, timeout=2.5):
-        """Wait for one complete, current frame set."""
+        """Wait for synchronized frames and TF at their capture time."""
         self.reset()
-        deadline = time.time() + timeout
-        while time.time() < deadline:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
             rclpy.spin_once(self.node, timeout_sec=0.05)
-            if self.ready():
-                for _ in range(3):
-                    rclpy.spin_once(self.node, timeout_sec=0.02)
-                return True
+            if not self.coherent():
+                continue
+            frames = (self.color, self.depth, self.camera_info, self.detections)
+            capture_time = Time.from_msg(self.depth.header.stamp)
+            tf_deadline = min(time.monotonic() + 0.4, deadline)
+            while time.monotonic() < tf_deadline:
+                if self.tf_buffer.can_transform(
+                        self.base_frame, self.camera_frame, capture_time):
+                    self.color, self.depth, self.camera_info, self.detections = frames
+                    if self.coherent():
+                        return True
+                    break
+                # The listener shares this executor, so a blocking lookup
+                # cannot receive the joint transforms that are still in flight.
+                rclpy.spin_once(self.node, timeout_sec=0.02)
         return False
+
+    def coherent(self):
+        if not self.ready():
+            return False
+        if (self.camera_info.height != self.color.height or
+                self.camera_info.width != self.color.width):
+            return False
+        return valid_frame_set(
+            (self.color.height, self.color.width),
+            (self.depth.height, self.depth.width), self.camera_info.k,
+            [stamp_seconds(m.header.stamp) for m in
+             (self.color, self.depth, self.detections, self.camera_info)],
+            self.node.get_clock().now().nanoseconds * 1e-9)
 
     # -- detection -------------------------------------------------------
     def select(self, label):
@@ -112,7 +137,7 @@ class VisionFrontend:
 
     def detect_label(self, label, table_prior=True, publish_debug=False):
         """One detection -> ((x, y, z) in base_link, (u, v, depth), area)."""
-        if not self.ready():
+        if not self.ready() or not self.coherent():
             return None
         det = self.select(label)
         if det is None:
@@ -125,7 +150,10 @@ class VisionFrontend:
         cfg = self.objects[label]
         box = (det.bbox.center.position.x, det.bbox.center.position.y,
                det.bbox.size_x, det.bbox.size_y)
-        depth = self.bridge.imgmsg_to_cv2(self.depth, '32FC1')
+        try:
+            depth = depth_metres(self.bridge.imgmsg_to_cv2(self.depth, 'passthrough'), self.depth.encoding)
+        except ValueError:
+            return None
         bgr = self.bridge.imgmsg_to_cv2(self.color, 'bgr8')
         # Restrict to this label's colour: on a stack the bbox of the
         # support object can contain the object on top, and the top-face
@@ -145,7 +173,7 @@ class VisionFrontend:
         point.point.x, point.point.y, point.point.z = x, y, z
         try:
             transform = self.tf_buffer.lookup_transform(
-                self.base_frame, self.camera_frame, Time(),
+                self.base_frame, self.camera_frame, Time.from_msg(self.depth.header.stamp),
                 timeout=Duration(seconds=0.2))
             base_point = tf2_geometry_msgs.do_transform_point(
                 point, transform).point
@@ -154,6 +182,16 @@ class VisionFrontend:
                                         throttle_duration_sec=2.0)
             return None
 
+        if cfg['shape'] == 'box':
+            translation = transform.transform.translation
+            rotation = transform.transform.rotation
+            top_center = detection.top_surface_center(
+                depth, box, mask, self.camera_info.k,
+                (translation.x, translation.y, translation.z),
+                (rotation.x, rotation.y, rotation.z, rotation.w))
+            if top_center is not None:
+                base_point.x, base_point.y, base_point.z = top_center
+
         if table_prior:
             # Objects on the table: class dimensions and the table plane
             # are known priors; x/y come from the camera.
@@ -161,7 +199,11 @@ class VisionFrontend:
         elif cfg['shape'] != 'sphere':
             # Verification (e.g. object on top of another): use the
             # measured top surface minus the class half height.
-            base_point.z = base_point.z - cfg['half_height']
+            base_point.z -= cfg['half_height']
+            # At a shallow camera angle a visible side can underestimate
+            # the top. A tabletop object cannot have its centre in the table.
+            if 0.0 <= base_point.z < cfg['half_height']:
+                base_point.z = cfg['half_height']
 
         if not geometry.on_table(base_point.x, base_point.y, base_point.z):
             # Only things standing on the bench are worth reporting; this is
@@ -183,7 +225,7 @@ class VisionFrontend:
     def detect(self, label):
         return self.detect_label(label, table_prior=True, publish_debug=True)
 
-    def detect_all(self):
+    def detect_all(self, table_prior=True):
         """Every known label currently in view."""
         if self.detections is None:
             return {}
@@ -197,7 +239,7 @@ class VisionFrontend:
             # from the class dimensions instead of the depth pixel: a stray
             # table pixel in the mask (the white class is the worst offender)
             # otherwise sinks the estimate by a few cm.
-            result = self.detect_label(label, table_prior=True)
+            result = self.detect_label(label, table_prior=table_prior)
             if result is not None:
                 found[label] = result
         return found

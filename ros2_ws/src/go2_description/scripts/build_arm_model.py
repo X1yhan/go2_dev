@@ -16,6 +16,8 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 
+from arm_bench.grippers import PROFILES
+
 DEFAULT_PLATE_XYZ = '0 0 0.065'
 DEFAULT_CAMERA_XYZ = '0 0.06 -0.02'
 DEFAULT_CAMERA_RPY = '0 -1.5708 0'
@@ -55,10 +57,12 @@ def _gripper_children(urdf_path, share, package, fix_passive=False):
     return children
 
 
-def _simple_gripper_children(base_len=0.10, finger_travel=0.10):
+def _simple_gripper_children(base_len=0.10, finger_travel=0.10, profile="legacy"):
     """简化二指平行爪(仿真物理用):两个 prismatic 指,接口与 AG95 一致."""
-    closed_offset = 0.015  # inner faces ~9 mm apart when q=0
-    return ET.fromstring((
+    tool = PROFILES[profile]
+    finger_travel = tool.travel
+    closed_offset = tool.minimum_gap / 2 + .006
+    model = ET.fromstring((
         '<robot>'
         '  <link name="gripper_base_link">'
         '    <inertial><origin xyz="0 0 0.015" rpy="0 0 0"/>'
@@ -112,6 +116,10 @@ def _simple_gripper_children(base_len=0.10, finger_travel=0.10):
         '    </collision>'
         '  </link>'
         '</robot>'))
+    model.find("link[@name='gripper_base_link']/inertial/mass").set('value', str(tool.body_mass))
+    _add_fixed(model, 'gripper_tcp_joint', 'gripper_base_link', 'gripper_tcp',
+               '0 0 %.4f' % (tool.tcp_offset - .02), '0 0 0', add_link=True)
+    return model
 
 
 def _realsense_children(model, parent, share):
@@ -163,7 +171,7 @@ def build(go2_urdf, arm_urdf, go2_share, arm_share,
           gripper='none', gripper_xyz='0 0 0',
           gripper_rpy='0 -1.5708 0', gripper_share='',
           gripper_fix_passive=False, gripper_simple=False,
-          standalone=False):
+          standalone=False, gripper_profile="legacy"):
     if standalone:
         root = ET.parse(arm_urdf).getroot()
         _drop_links_joints(root, {'world'}, {'world_joint', 'fixed'})
@@ -199,7 +207,7 @@ def build(go2_urdf, arm_urdf, go2_share, arm_share,
     if gripper != 'none' and gripper_simple:
         _add_fixed(root, 'tool0_gripper_joint', 'tool0', 'gripper_base_link',
                    '0 0 0.02', '0 0 0')
-        for child in list(_simple_gripper_children()):
+        for child in list(_simple_gripper_children(profile=gripper_profile)):
             root.append(child)
         for link in ('gripper_finger1_link', 'gripper_finger2_link'):
             gz = ET.SubElement(root, 'gazebo', {'reference': link})
@@ -231,6 +239,7 @@ def build(go2_urdf, arm_urdf, go2_share, arm_share,
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument('--gripper-profile', choices=tuple(PROFILES), default='legacy')
     parser.add_argument('--standalone', action='store_true',
                         help='只输出 RM75 模型(基座固定到 world),不拼接 Go2')
     parser.add_argument('--go2-urdf', default='')
@@ -271,7 +280,7 @@ def main():
                  args.camera_rpy, args.realsense_share, args.gripper,
                  args.gripper_xyz, args.gripper_rpy, args.gripper_share,
                  args.gripper_fix_passive, args.gripper_simple,
-                 standalone=args.standalone)
+                 standalone=args.standalone, gripper_profile=args.gripper_profile)
     if args.out:
         with open(args.out, 'w') as handle:
             handle.write(urdf)

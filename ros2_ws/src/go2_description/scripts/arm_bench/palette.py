@@ -18,6 +18,9 @@ less saturated, so the threshold keeps them out without a distance gate.
 """
 
 HSV_RANGES = {
+    'red_cube': [((0, 140, 70), (9, 255, 255)), ((170, 140, 70), (179, 255, 255))],
+    'cyan_cube': [((80, 140, 80), (94, 255, 255))],
+    'purple_cube': [((140, 100, 70), (165, 255, 255))],
     'blue_cube': [((95, 80, 40), (135, 255, 255))],
     'yellow_box': [((20, 140, 120), (34, 255, 255))],
 }
@@ -30,6 +33,8 @@ MAX_DEPTH = {}
 
 # BGR outline colours used on the annotated image.
 DRAW_COLORS = {
+    'red_cube': (0, 0, 255), 'cyan_cube': (255, 255, 0),
+    'purple_cube': (200, 0, 200),
     'blue_cube': (255, 100, 0),
     'yellow_box': (0, 200, 255),
 }

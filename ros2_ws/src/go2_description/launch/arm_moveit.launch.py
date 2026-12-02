@@ -1,4 +1,4 @@
-"""MoveIt2 for the assembled arm bench (RM75 + D435i + AG95).
+"""MoveIt2 for the assembled RM75, wrist camera, and gripper.
 
 The arm_bench.launch.py run writes the assembled URDF (without the Gazebo
 world link) to /tmp/arm_bench_moveit.urdf.  MoveIt uses that same URDF, so its
@@ -105,7 +105,7 @@ def generate_launch_description():
         package='rviz2',
         executable='rviz2',
         arguments=['-d', rviz_config],
-        parameters=[{
+        parameters=[moveit_config.robot_description_kinematics, {
             'use_sim_time': True,
             'robot_description': urdf_text,
             'robot_description_semantic': srdf_text,

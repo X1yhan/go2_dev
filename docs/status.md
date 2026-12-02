@@ -8,7 +8,7 @@
 
 新增经典视觉抓放/分类摆放/多层码垛计划、同步 RGB-D、工具开口配置、碰撞场景携带物、
 结构化结果、隔离进程清理、原始示教采集与可选 SmolVLA 评估接口。
-详见 [任务手册](rm75_tasks.md) 和 [设计](superpowers/specs/2026-12-02-rm75-vla-design.md)。
+详见 [RM75 任务手册与 Ubuntu 验收记录](rm75_tasks.md)。
 Mac 与 Ubuntu 离线检查及 Ubuntu ROS 2 构建通过。Ubuntu 实跑记录和仿真结果见任务手册。
 真机与 RM75 微调权重仍待独立验证。
 

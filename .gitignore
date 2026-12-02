@@ -8,6 +8,7 @@ third_party/
 
 # Python
 __pycache__/
+.pytest_cache/
 *.pyc
 
 # 模型权重

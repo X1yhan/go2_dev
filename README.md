@@ -515,7 +515,7 @@ source ~/rm_ws/install/setup.bash
 ros2 launch go2_description arm_moveit.launch.py
 ```
 
-MoveIt 使用 `arm_bench` 写出的装配 URDF（RM75 + D435i + AG95），控制的仍是同一套
+MoveIt 使用 `arm_bench` 写出的装配 URDF（RM75 + D435i + 85 mm 平行夹爪），控制的仍是同一套
 `rm_group_controller`。在 RViz 的 MotionPlanning 面板选择 `rm_group`，拖动
 Goal State 交互标记即可改目标位姿，然后 Plan / Execute，不用写程序。默认规划场景
 不含 Gazebo 的桌子和物体；需要它们参与碰撞检查时，另开终端运行：
@@ -531,7 +531,7 @@ ros2 run go2_description arm_bench_planning_scene.py
 
 ```bash
 cd ~/go2_dev
-scripts/start_arm_bench.sh --interactive      # Ctrl+C 退出并清理
+scripts/start_arm_manual.sh      # 在 Ubuntu 桌面终端运行，Ctrl+C 退出
 ```
 
 想在仿真里像示教器一样实时点动关节，用键盘示教脚本（无需额外安装）：
@@ -551,7 +551,7 @@ ros2 run go2_description arm_bench_teleop.py
 
 - apt 的 `ros-humble-realsense2-description`（D435i 模型）
 - `third_party/ros2_rm_robot`（RM75 URDF）
-- 可选 `third_party/dh_gripper_ros`（只用于真实 AG95 外观；默认简化夹爪不需要）
+- 可选 `third_party/dh_gripper_ros`（使用 AG95 模型时需要）
 
 ### 8.5 多物体识别与纯视觉抓放（`arm_bench`）
 
@@ -691,13 +691,8 @@ scripts/start_arm_bench.sh
 脚本会自动编译、启动 Gazebo + 机械臂 RViz + 相机窗口 + MoveIt + 物体检测，
 最后把自然语言终端放在前台。输入“结束了”时所有后台进程一起停止。
 
-```bash
-scripts/start_arm_bench.sh --headless      # 无 GUI/RViz/相机窗口
-scripts/start_arm_bench.sh --moveit-rviz   # 用 MoveIt RViz 替代机械臂 RViz
-scripts/start_arm_bench.sh --no-build      # 跳过 colcon build
-```
-
-日志在 `/tmp/arm_bench_{sim,moveit,detector}.log`。
+预设自动任务的独立启动脚本见 [RM75 任务手册](docs/rm75_tasks.md)。
+日志位于终端打印的 `/tmp/rm75-session-*` 目录。
 
 手动分终端启动（可选）：
 

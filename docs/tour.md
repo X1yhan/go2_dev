@@ -190,9 +190,8 @@ python3 ros2_ws/src/go2_description/scripts/test_arm_bench_pure.py
 # ② 分层检查：三条铁律，违反就退出码 1
 ./scripts/check_layers.sh
 
-# ③ 起独立臂台（Ubuntu 上）
-source scripts/setup_env.sh
-./scripts/start_arm_bench.sh --interactive
+# ③ 起独立臂台（在 Ubuntu 桌面终端运行）
+./scripts/start_arm_manual.sh
 ```
 
 **为什么强调前两条能离线跑？** 因为"能离线验证"是被刻意设计出来的：`geometry.py`、`scene.py`、`objects.py`、`language.py` 全部只用标准库或纯 numpy，不 import ROS。你在 Mac 上就能验算法，不用等 Ubuntu 那台机器。
@@ -290,7 +289,9 @@ source scripts/setup_env.sh
 | 文件 | 干什么 |
 |---|---|
 | `setup_env.sh` | `source` 它来设置环境（ROS + 本工作空间） |
-| `start_arm_bench.sh` | 一键起独立臂台；`--interactive` 只起 Gazebo+MoveIt+规划场景 |
+| `start_arm_manual.sh` | 启动 Gazebo、MoveIt RViz 和规划场景 |
+| `start_pick_place.sh`、`start_palletize.sh`、`start_sort.sh` | 分别演示抓放、码垛、分类 |
+| `start_arm_bench.sh` | 启动独立臂台和中文交互终端 |
 | `kill_sim.sh` | 清理仿真进程。**它是全局 pkill，会连别人的仿真一起杀** |
 | `check_layers.sh` | 三条铁律检查（见 `architecture.md` §6） |
 

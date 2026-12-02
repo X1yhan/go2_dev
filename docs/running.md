@@ -372,12 +372,13 @@ ros2 run go2_description arm_bench_visual_grasp.py --ros-args -p scan_only:=true
 ```bash
 cd ~/go2_dev
 scripts/start_arm_bench.sh
-# --headless 无界面 / --moveit-rviz 用 MoveIt RViz / --no-build 跳过编译
 ```
 
 脚本启动 Gazebo + 机械臂 RViz + 相机窗口 + MoveIt + 检测,然后把语言终端放在
-前台;输入“结束了”后全部后台进程停止。日志:
-`/tmp/arm_bench_{sim,moveit,detector}.log`。
+前台。输入“结束了”后本次仿真的后台进程停止。日志位于终端打印的
+`/tmp/rm75-session-*` 目录。
+
+抓放、码垛和分类入口见 [RM75 任务手册](rm75_tasks.md)。
 
 手动分终端(可选):先启动 arm_bench + arm_moveit + arm_bench_object_detector,
 再运行 `ros2 run go2_description arm_bench_language.py`。

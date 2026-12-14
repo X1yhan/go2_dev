@@ -1,54 +1,15 @@
-## go2_urdf
-This repository contains the urdf model of go2.
+# Unitree Go2 模型
 
+本包保留 Go2 的 URDF、网格、Xacro 和 RViz 展示配置。在已加载 ROS 2 Humble 的 `ros2_ws` 下执行以下命令。
 
-## Build the library
-Create a new catkin workspace:
-```
-# Create the directories
-# Do not forget to change <...> parts
-mkdir -p <directory_to_ws>/<catkin_ws_name>/src
-cd <directory_to_ws>/<catkin_ws_name>/
-
-# Initialize the catkin workspace
-catkin init
+```bash
+colcon build --symlink-install --packages-up-to go2_description
+source install/setup.bash
+ros2 launch go2_description display.launch.py
 ```
 
-Clone this library:
-```
-# Navigate to the directory of src
-# Do not forget to change <...> parts
-cd <directory_to_ws>/<catkin_ws_name>/src
-git clone git@github.com:unitreerobotics/go2_urdf.git
-```
+步态与 Gazebo 在 `go2_control`，巡检和航点在 `go2_navigation`，狗载臂装配在 `mobile_manipulation`。参见[包名对照表](../../../docs/architecture.md)。
 
-Build:
-```
-# Build it
-catkin build
+## 碰撞模型
 
-# Source it
-source <directory_to_ws>/<catkin_ws_name>/devel/setup.bash
-```
-
-
-
-## Run the library
-```
-# Show urdf model of go2 in Rviz
-roslaunch go2_description go2_rviz.launch
-
-```
-
-## When used for isaac gym or other similiar engine 
-
-Collision parameters in urdf can be amended to better train the robot:
-
-Open "go2_description.urdf" in "./go2_description/urdf",
-and amend the ` box size="0.213 0.0245 0.034" ` in links of "FL_thigh", "FR_thigh", "RL_thigh", "RR_thigh".
-
-For example, change previous values to ` box size="0.11 0.0245 0.034" ` means the length of the thigh is shortened from 0.213 to 0.11, which can avoid unnecessary collision between the thigh link and the calf link. 
-
-The collision model before and after the above amendment are shown as "Normal_collision_model.png" and "Amended_collision_model.png" respectively.
-
-
+原始 Go2 模型的大腿碰撞盒尺寸为 `0.213 0.0245 0.034`。上游曾建议在训练实验中尝试 `0.11 0.0245 0.034` 以减少大小腿相碰。修改前请核对当前 URDF 的实际尺寸，并在独立实验模型中验证，避免影响巡检基线。

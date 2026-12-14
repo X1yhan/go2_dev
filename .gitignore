@@ -18,3 +18,9 @@ models/
 *.zip
 *.log
 .DS_Store
+
+# Per-session simulation reports and logs
+/runs/
+
+/.venv/
+.ruff_cache/

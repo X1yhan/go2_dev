@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Go2 实验室 · 仿真记录</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #f0f6fa;
+      --dim: #a0b2bf;
+      --line: #304151;
+      --green: #74edbf;
+      --orange: #ffb86a;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #0c131c;
+      color: var(--ink);
+      font:
+        15px/1.55 -apple-system,
+        BlinkMacSystemFont,
+        "PingFang SC",
+        "Microsoft YaHei",
+        sans-serif;
+      margin: 0;
+    }
+    main {
+      width: min(1180px, 94%);
+      margin: 30px auto;
+    }
+    header,
+    .row,
+    .legend,
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    header,
+    .row {
+      justify-content: space-between;
+    }
+    header {
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 20px;
+    }
+    small,
+    footer,
+    .legend,
+    p {
+      color: var(--dim);
+      font-size: 13px;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: 28px;
+      letter-spacing: 1px;
+    }
+    h2 {
+      font-size: 17px;
+    }
+    .tag {
+      color: var(--green);
+      border: 1px solid #30594e;
+      background: #13342f;
+      padding: 6px 13px;
+      border-radius: 20px;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin: 24px 0;
+    }
+    strong,
+    output,
+    .brand {
+      font-variant-numeric: tabular-nums;
+      font-family: ui-monospace, monospace;
+    }
+    strong {
+      display: block;
+      font-size: clamp(21px, 3vw, 34px);
+      line-height: 1.35;
+    }
+    strong span {
+      color: var(--dim);
+      font-size: 15px;
+      font-weight: 400;
+    }
+    .brand {
+      color: var(--green);
+      letter-spacing: 2px;
+      font-weight: 600;
+      font-size: 12px;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(280px, 31%);
+      gap: 18px;
+    }
+    section,
+    aside {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: #121e2a;
+      padding: 20px;
+    }
+    svg {
+      width: 100%;
+      display: block;
+      margin: 12px 0;
+      max-height: 55vh;
+    }
+    svg text {
+      font-family: ui-monospace, monospace;
+    }
+    .legend {
+      gap: 13px;
+    }
+    .legend i {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      margin-right: 5px;
+    }
+    .controls {
+      border-top: 1px solid var(--line);
+      padding-top: 16px;
+      gap: 12px;
+    }
+    input {
+      flex: 1;
+      min-width: 65px;
+      accent-color: var(--green);
+    }
+    button,
+    select {
+      font: inherit;
+      cursor: pointer;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      color: var(--ink);
+      background: #1d2d3b;
+      padding: 7px 12px;
+    }
+    button:hover,
+    select:hover,
+    button:focus-visible {
+      border-color: var(--green);
+    }
+    #play {
+      background: var(--green);
+      color: #09261f;
+      font-weight: 600;
+      min-width: 74px;
+    }
+    .station {
+      text-align: left;
+      width: 100%;
+      padding: 16px;
+      margin-top: 12px;
+      background: #162635;
+    }
+    .station b {
+      display: block;
+      margin-bottom: 7px;
+    }
+    .station small {
+      display: block;
+    }
+    .station.active {
+      border-color: var(--green);
+    }
+    aside h2 + p {
+      margin-top: 6px;
+    }
+    aside hr {
+      margin: 22px 0;
+      border: 0;
+      border-top: 1px solid var(--line);
+    }
+    footer {
+      margin-top: 14px;
+    }
+    output {
+      font-size: 14px;
+    }
+    @media (max-width: 800px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+      .stats {
+        grid-template-columns: 1fr 1fr;
+      }
+      section,
+      aside {
+        padding: 14px;
+      }
+      h1 {
+        font-size: 23px;
+      }
+      .controls {
+        gap: 7px;
+      }
+      button,
+      select {
+        padding: 6px;
+      }
+      main {
+        margin: 16px auto;
+      }
+    }
+    nav {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 18px;
+    }
+    nav button {
+      font-size: 14px;
+      color: #b8c8d5;
+    }
+    nav button[aria-pressed="true"] {
+      background: #214238;
+      color: var(--green);
+      border-color: #477e70;
+    }
+    .arm .station {
+      padding: 12px;
+    }
+    .arm svg {
+      max-height: 48vh;
+    }
+    #point {
+      font:
+        14px/1.8 ui-monospace,
+        monospace;
+      color: #c2d5e2;
+    }
+    @media (max-width: 480px) {
+      nav {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <div>
+        <div class="brand">GO2　/　GAZEBO FORTRESS</div>
+        <h1>自主巡检 · 轨迹回放</h1>
+      </div>
+      <div class="tag">✓ 巡检验收通过</div>
+    </header>
+    <nav aria-label="实验切换"></nav>
+    <div class="stats" id="stats"></div>
+    <div id="stage"></div>
+    <template id="patrol">
+      <div class="layout">
+        <section>
+          <div class="row">
+            <h2>巡检地图</h2>
+            <div class="legend">
+              <span><i style="background: #74edbf"></i>实测轨迹</span
+              ><span><i style="background: #627e99"></i>固定设备</span
+              ><span><i style="background: #ffb86a"></i>临时货箱</span>
+            </div>
+          </div>
+          <svg
+            viewBox="0 0 760 590"
+            role="img"
+            aria-label="Go2 在世界坐标系中的巡检路线，网格间距为一米"
+          ></svg>
+          <div class="controls">
+            <button id="play">回放</button
+            ><input aria-label="轨迹采样点" id="progress" type="range" min="0" step="1" />
+            <output id="distance"></output
+            ><select aria-label="播放速度" id="speed">
+              <option value="0.5">0.5×</option>
+              <option selected value="1">1×</option>
+              <option value="2">2×</option>
+              <option value="4">4×</option>
+            </select>
+          </div>
+        </section>
+        <aside>
+          <h2 id="count"></h2>
+          <p>点击站点，查看到站位置。</p>
+          <div id="stations"></div>
+          <hr />
+          <div class="row">
+            <h2>路径重规划</h2>
+            <button id="event">定位事件</button>
+          </div>
+          <p id="detail" style="margin-top: 12px"></p>
+          <hr />
+          <div class="row"><small>坐标系　world · 米</small><button id="save">导出 JSON</button></div>
+        </aside>
+      </div>
+      <footer>
+        数据来自 Gazebo 仿真里程计。网格间距 1
+        米，地图叠加任务配置和投放后的货箱位置。回放按轨迹采样点推进，不代表实际行走速度。里程为采样折线长度。
+      </footer>
+    </template>
+    <template id="arm">
+      <div class="layout arm">
+        <section>
+          <div class="row">
+            <h2>放置结果 · 空间示意</h2>
+            <div class="legend">base_link　/　米</div>
+          </div>
+          <svg viewBox="0 0 760 510" role="img" aria-label="按放置后视觉测量坐标绘制的方块示意"></svg>
+          <div class="controls" id="point"></div>
+        </section>
+        <aside>
+          <h2 id="count"></h2>
+          <p>选择步骤，查看放置后的视觉复检结果。</p>
+          <div id="stations"></div>
+          <hr />
+          <div class="row">
+            <small>误差限值　XY 35 mm · Z 25 mm</small><button id="save">导出 JSON</button>
+          </div>
+        </aside>
+      </div>
+      <footer>
+        示意图按各步放置后的测量值绘制。后续步骤可能移动先前物体，图中不含未操作的其他物体。仿真使用关节插件辅助抓持，未验证实物摩擦和夹持力。
+      </footer>
+    </template>
+  </main>
+  <script id="data" type="application/json">
+    __LAB_DATA__
+  </script>
+  <script>
+    "use strict";
+    const $ = (id) => document.getElementById(id);
+    const records = JSON.parse($("data").textContent);
+    let request = 0;
+    const title = (d) =>
+      d.mission
+        ? "自主巡检"
+        : d.metrics.steps === 1
+          ? "蓝方块抓放"
+          : d.plan.actions.some((a) => a.support)
+            ? "两层码垛"
+            : "分类摆放";
+    function show(index) {
+      cancelAnimationFrame(request);
+      const d = records[index],
+        r = d.report;
+      document
+        .querySelectorAll("nav button")
+        .forEach((b, i) => b.setAttribute("aria-pressed", i === index));
+      document.querySelector("h1").textContent = title(d) + (d.mission ? " · 轨迹回放" : " · 放置复检");
+      document.querySelector(".brand").textContent =
+        (d.mission ? "GO2" : "RM75") + "　/　GAZEBO FORTRESS";
+      document.querySelector(".tag").textContent = "✓ 任务数据校验通过";
+      $("stage").replaceChildren($(d.mission ? "patrol" : "arm").content.cloneNode(true));
+      $("stats").replaceChildren();
+      if (d.mission) patrolView(d);
+      else armView(d);
+      $("save").onclick = () => {
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(
+          new Blob([JSON.stringify(r, null, 2)], { type: "application/json" }),
+        );
+        link.download = title(d) + ".json";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      };
+    }
+    function patrolView({ report: r, mission: m, metrics: k }) {
+      const trail = r.trail_xy,
+        last = trail.length - 1;
+      const [x0, y0, x1, y1] = m.bounds,
+        scale = Math.min(690 / (x1 - x0), 524 / (y1 - y0));
+      const X = (x) => 380 + (x - (x0 + x1) / 2) * scale,
+        Y = (y) => 295 - (y - (y0 + y1) / 2) * scale;
+      const pt = ([x, y]) => [X(x), Y(y)];
+      stats([
+        ["采样里程", k.distance_m.toFixed(2), "m"],
+        ["巡检耗时", r.elapsed_sec.toFixed(1), "s"],
+        ["最大到站误差", (100 * k.max_error_m).toFixed(1), "cm"],
+        ["重规划", k.replans, "次"],
+      ]);
+      function rect([a, b, c, d], fill, stroke) {
+        draw("rect", {
+          x: X(a),
+          y: Y(d),
+          width: scale * (c - a),
+          height: scale * (d - b),
+          fill,
+          stroke,
+          rx: 5,
+        });
+      }
+      rect(m.bounds, "#0d1925", "#354b60");
+      for (let x = Math.ceil(x0); x <= x1; x++) {
+        draw("line", { x1: X(x), x2: X(x), y1: Y(y0), y2: Y(y1), stroke: "#253748" });
+        draw("text", { x: X(x), y: Y(y0) + 22, fill: "#91a9bc", "text-anchor": "middle" }, x);
+      }
+      for (let y = Math.ceil(y0); y <= y1; y++) {
+        draw("line", { x1: X(x0), x2: X(x1), y1: Y(y), y2: Y(y), stroke: "#253748" });
+        draw("text", { x: X(x0) - 8, y: Y(y) + 5, fill: "#91a9bc", "text-anchor": "end" }, y);
+      }
+      m.obstacles.forEach((b) => rect(b, "#415e77", "#7995ae"));
+      rect([1.05, -0.22, 1.43, 0.22], "#996333", "#ffb86a");
+      const coords = trail.map(pt),
+        line = {
+          fill: "none",
+          "stroke-width": 4,
+          "stroke-linejoin": "round",
+          "stroke-linecap": "round",
+        };
+      draw("polyline", { ...line, points: coords.join(" "), stroke: "#335463" });
+      const path = draw("polyline", { ...line, stroke: "#74edbf" });
+      const lengths = [0];
+      for (let i = 1; i <= last; i++)
+        lengths.push(
+          lengths[i - 1] + Math.hypot(trail[i][0] - trail[i - 1][0], trail[i][1] - trail[i - 1][1]),
+        );
+      function closest(p, start = 0) {
+        let best = start,
+          dist = Infinity;
+        for (let j = start; j <= last; j++) {
+          const d = Math.hypot(trail[j][0] - p[0], trail[j][1] - p[1]);
+          if (d < dist) {
+            dist = d;
+            best = j;
+          }
+        }
+        return best;
+      }
+      let next = 0;
+      const visits = r.visited.map((v, i) => {
+        const [x, y] = pt(v.target_xy),
+          index = closest(v.actual_xy, next);
+        next = Math.min(last, index + 1);
+        draw("circle", {
+          cx: x,
+          cy: y,
+          r: 15,
+          fill: "none",
+          stroke: "#8ad9ff",
+          "stroke-dasharray": "3 3",
+        });
+        draw(
+          "text",
+          {
+            x,
+            y: y - 25,
+            "text-anchor": "middle",
+            fill: "#d7f0ff",
+            "font-size": 19,
+            "font-weight": 700,
+          },
+          String(i + 1).padStart(2, "0"),
+        );
+        const button = document.createElement("button"),
+          name = document.createElement("b"),
+          info = document.createElement("small"),
+          laser = document.createElement("small");
+        name.textContent = i + 1 + "　" + v.station;
+        info.textContent =
+          "到站误差 " +
+          (v.goal_error_m * 100).toFixed(1) +
+          " cm　·　最近回波 " +
+          v.laser.nearest_return_m.toFixed(2) +
+          " m";
+        laser.textContent = "实测位置  (" + v.actual_xy.map((n) => n.toFixed(2)).join(", ") + ") m";
+        button.className = "station";
+        button.append(name, info, laser);
+        button.onclick = () => seek(index);
+        $("stations").append(button);
+        return { button, index };
+      });
+      $("count").textContent = "巡检站点　" + visits.length + " / " + r.stations_total;
+      const dot = draw("circle", { r: 8, fill: "#74edbf", stroke: "#fff", "stroke-width": 3 });
+      const range = $("progress");
+      range.max = last;
+      let frame = last,
+        running = false,
+        previous = 0,
+        eventIndex = 0;
+      function render() {
+        const i = Math.round(frame);
+        range.value = i;
+        path.setAttribute("points", coords.slice(0, i + 1).join(" "));
+        dot.setAttribute("cx", coords[i][0]);
+        dot.setAttribute("cy", coords[i][1]);
+        $("distance").textContent = lengths[i].toFixed(2) + " m";
+        for (const v of visits) v.button.classList.toggle("active", v.index === i);
+      }
+      function seek(i) {
+        cancelAnimationFrame(request);
+        running = false;
+        frame = i;
+        $("play").textContent = i === last ? "回放" : "播放";
+        render();
+      }
+      function tick(now) {
+        frame = Math.min(last, frame + ((now - previous) * Number($("speed").value) * last) / 18000);
+        previous = now;
+        if (frame >= last) {
+          seek(last);
+          return;
+        }
+        render();
+        request = requestAnimationFrame(tick);
+      }
+      $("play").onclick = () => {
+        if (running) {
+          seek(frame);
+          return;
+        }
+        if (frame >= last) frame = 0;
+        running = true;
+        $("play").textContent = "暂停";
+        previous = performance.now();
+        request = requestAnimationFrame(tick);
+      };
+      range.oninput = () => seek(Number(range.value));
+      const events = r.plan_events.filter((e) => e.pose_xy);
+      $("detail").textContent = "临时货箱已投放。点击定位事件，依次查看原路径失效时的位置。";
+      $("event").disabled = !events.length;
+      $("event").onclick = () => {
+        const e = events[eventIndex];
+        seek(closest(e.pose_xy));
+        $("detail").textContent =
+          "第 " +
+          (eventIndex + 1) +
+          " / " +
+          events.length +
+          " 次 · " +
+          e.elapsed_sec.toFixed(2) +
+          " 秒 · 原路径净空不足";
+        eventIndex = (eventIndex + 1) % events.length;
+      };
+      render();
+    }
+    function draw(tag, attrs, label) {
+      const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
+      if (label !== undefined) el.textContent = label;
+      document.querySelector("svg").append(el);
+      return el;
+    }
+    function stats(values) {
+      for (const [label, n, unit] of values) {
+        const div = document.createElement("div"),
+          small = document.createElement("small"),
+          num = document.createElement("strong"),
+          u = document.createElement("span");
+        small.textContent = label;
+        num.textContent = n + " ";
+        u.textContent = unit;
+        num.append(u);
+        div.append(small, num);
+        $("stats").append(div);
+      }
+    }
+    function armView({ report: r, plan, metrics: k }) {
+      const colors = {
+        blue_cube: "#559fff",
+        red_cube: "#fb736f",
+        cyan_cube: "#36d6cb",
+        purple_cube: "#ba91fa",
+        yellow_box: "#ecba51",
+      };
+      const labels = {
+        blue_cube: "蓝方块",
+        red_cube: "红方块",
+        cyan_cube: "青方块",
+        purple_cube: "紫方块",
+        yellow_box: "黄盒子",
+      };
+      const mm = (v) => (v > 0 && v < 0.00005 ? "<0.1" : (v * 1000).toFixed(1));
+      const max = (key) => Math.max(...k.placements.map((p) => p[key]));
+      stats([
+        ["放置步骤", k.steps, "次"],
+        ["视觉复检", k.steps + "/" + k.steps, "通过"],
+        ["最大水平误差", mm(max("xy_error_m")), "mm"],
+        ["最大高度误差", mm(max("z_error_m")), "mm"],
+      ]);
+      $("count").textContent = r.instruction;
+      const items = k.placements.map((p, i) => {
+        const a = plan.actions[i],
+          step = r.steps[i],
+          pos = step.observations[p.target];
+        const button = document.createElement("button"),
+          name = document.createElement("b"),
+          text = document.createElement("small");
+        name.textContent =
+          i + 1 + "　" + labels[p.target] + " → " + (a.support ? labels[a.support] + " 顶面" : "台面");
+        text.textContent =
+          "水平误差 " + mm(p.xy_error_m) + " mm　·　高度误差 " + mm(p.z_error_m) + " mm";
+        button.className = "station";
+        button.append(name, text);
+        button.onclick = () => select(i);
+        $("stations").append(button);
+        return { pos, label: p.target, button, goal: step.placement_goal };
+      });
+      if (plan.actions[0].support === "yellow_box")
+        items.unshift({ pos: r.steps[0].observations.yellow_box, label: "yellow_box" });
+      const center = [0, 1].map((j) => items.reduce((v, item) => v + item.pos[j], 0) / items.length);
+      function project(x, y, z) {
+        return [
+          380 + ((x - center[0]) * 0.9 - (y - center[1]) * 0.72) * 1450,
+          300 + ((x - center[0]) * 0.36 + (y - center[1]) * 0.45 - z) * 1450,
+        ];
+      }
+      function polygon(points, fill, stroke, opacity = 1) {
+        draw("polygon", {
+          points: points.map((p) => project(...p)).join(" "),
+          fill,
+          stroke,
+          opacity,
+          "stroke-linejoin": "round",
+        });
+      }
+      function square(x, y, z, dx, dy) {
+        return [
+          [x - dx, y - dy, z],
+          [x + dx, y - dy, z],
+          [x + dx, y + dy, z],
+          [x - dx, y + dy, z],
+        ];
+      }
+      function cube(item, active) {
+        const [x, y, z] = item.pos,
+          c = colors[item.label],
+          box = item.label === "yellow_box",
+          w = box ? 0.05 : 0.035,
+          h = box ? 0.04 : 0.035;
+        const lo = square(x, y, z - h, w, w),
+          hi = square(x, y, z + h, w, w),
+          edge = active ? "#ffffff" : "#32465c";
+        for (const [i, j, shade] of [
+          [1, 2, 0.45],
+          [2, 3, 0.22],
+        ]) {
+          const pts = [lo[i], lo[j], hi[j], hi[i]];
+          polygon(pts, c, edge);
+          polygon(pts, "#061224", "none", shade);
+        }
+        polygon(hi, c, edge);
+        const [px, py] = project(x, y, z + h);
+        draw(
+          "text",
+          {
+            x: px,
+            y: py + 5,
+            fill: "#101c29",
+            "font-size": 15,
+            "font-weight": 700,
+            "text-anchor": "middle",
+          },
+          labels[item.label],
+        );
+      }
+      function select(i) {
+        const item = items.filter((it) => it.button)[i];
+        document.querySelector("svg").replaceChildren();
+        const [cx, cy] = center;
+        polygon(square(cx, cy, 0, 0.16, 0.13), "#172e40", "#678199");
+        for (let t = -0.1; t < 0.11; t += 0.05) {
+          for (const [a, b] of [
+            [
+              [cx + t, cy - 0.13, 0],
+              [cx + t, cy + 0.13, 0],
+            ],
+            [
+              [cx - 0.16, cy + t, 0],
+              [cx + 0.16, cy + t, 0],
+            ],
+          ]) {
+            const [x1, y1] = project(...a),
+              [x2, y2] = project(...b);
+            draw("line", { x1, y1, x2, y2, stroke: "#335367" });
+          }
+        }
+        const visible = items.slice(0, items.indexOf(item) + 1);
+        for (const obj of visible.sort((a, b) => a.pos[2] - b.pos[2] || a.pos[1] - b.pos[1]))
+          cube(obj, obj === item);
+        for (const obj of items) if (obj.button) obj.button.classList.toggle("active", obj === item);
+        const xyz = (p) => "(" + p.map((x) => x.toFixed(3)).join(", ") + ")";
+        $("point").textContent = "目标 " + xyz(item.goal) + "　实测 " + xyz(item.pos);
+      }
+      select(k.steps - 1);
+    }
+    if (records.length > 1)
+      records.forEach((d, i) => {
+        const button = document.createElement("button");
+        button.textContent = title(d);
+        button.onclick = () => show(i);
+        document.querySelector("nav").append(button);
+      });
+    show(0);
+  </script>
+</html>

@@ -17,7 +17,7 @@
     {
       "label": "Gazebo: 站姿",
       "type": "shell",
-      "command": "source scripts/setup_env.sh && ros2 launch go2_description gazebo.launch.py",
+      "command": "source scripts/setup_env.sh && ros2 launch go2_control gazebo.launch.py",
       "options": {
         "cwd": "${workspaceFolder}"
       },
@@ -26,7 +26,7 @@
     {
       "label": "Gazebo: 走路",
       "type": "shell",
-      "command": "source scripts/setup_env.sh && ros2 launch go2_description gazebo.launch.py walk:=true",
+      "command": "source scripts/setup_env.sh && ros2 launch go2_control gazebo.launch.py walk:=true",
       "options": {
         "cwd": "${workspaceFolder}"
       },
@@ -35,16 +35,7 @@
     {
       "label": "Gazebo: 狗+机械臂",
       "type": "shell",
-      "command": "source scripts/setup_env.sh && ros2 launch go2_description gazebo.launch.py arm:=true walk:=true auto_forward:=false",
-      "options": {
-        "cwd": "${workspaceFolder}"
-      },
-      "problemMatcher": []
-    },
-    {
-      "label": "MoveIt: 狗背机械臂",
-      "type": "shell",
-      "command": "source scripts/setup_env.sh && source ~/rm_ws/install/setup.bash && ros2 launch go2_description arm_moveit.launch.py",
+      "command": "source scripts/setup_env.sh && ros2 launch mobile_manipulation gazebo.launch.py arm:=true walk:=true auto_forward:=false",
       "options": {
         "cwd": "${workspaceFolder}"
       },
@@ -53,7 +44,7 @@
     {
       "label": "键盘遥控 (需先开 Gazebo: 走路)",
       "type": "shell",
-      "command": "source scripts/setup_env.sh && ros2 run go2_description go2_teleop.py",
+      "command": "source scripts/setup_env.sh && ros2 run go2_control go2_teleop.py",
       "options": {
         "cwd": "${workspaceFolder}"
       },
@@ -62,7 +53,7 @@
     {
       "label": "Gazebo: 相机+雷达",
       "type": "shell",
-      "command": "source scripts/setup_env.sh && ros2 launch go2_description gazebo.launch.py sensors:=true rviz:=true",
+      "command": "source scripts/setup_env.sh && ros2 launch go2_control gazebo.launch.py sensors:=true rviz:=true",
       "options": {
         "cwd": "${workspaceFolder}"
       },
@@ -80,7 +71,7 @@
     {
       "label": "Gazebo: 独立机械臂",
       "type": "shell",
-      "command": "source scripts/setup_env.sh && ros2 launch go2_description arm_bench.launch.py",
+      "command": "source scripts/setup_env.sh && ros2 launch rm75_manipulation arm_bench.launch.py",
       "options": {
         "cwd": "${workspaceFolder}"
       },
@@ -89,7 +80,7 @@
     {
       "label": "MoveIt: 独立机械臂",
       "type": "shell",
-      "command": "source scripts/setup_env.sh && source ~/rm_ws/install/setup.bash && ros2 launch go2_description arm_moveit.launch.py",
+      "command": "source scripts/setup_env.sh && source ~/rm_ws/install/setup.bash && ros2 launch rm75_manipulation arm_moveit.launch.py",
       "options": {
         "cwd": "${workspaceFolder}"
       },
@@ -98,7 +89,7 @@
     {
       "label": "Arm Bench: 键盘示教",
       "type": "shell",
-      "command": "source scripts/setup_env.sh && ros2 run go2_description arm_bench_teleop.py",
+      "command": "source scripts/setup_env.sh && ros2 run rm75_control arm_bench_teleop.py",
       "options": {
         "cwd": "${workspaceFolder}"
       },
@@ -107,7 +98,7 @@
     {
       "label": "Arm Bench: 多物体检测",
       "type": "shell",
-      "command": "source scripts/setup_env.sh && ros2 run go2_description arm_bench_object_detector.py",
+      "command": "source scripts/setup_env.sh && ros2 run rm75_manipulation arm_bench_object_detector.py",
       "options": {
         "cwd": "${workspaceFolder}"
       },
@@ -125,7 +116,7 @@
     {
       "label": "Arm Bench: 自然语言控制",
       "type": "shell",
-      "command": "source scripts/setup_env.sh && source ~/rm_ws/install/setup.bash && ros2 run go2_description arm_bench_language.py",
+      "command": "source scripts/setup_env.sh && source ~/rm_ws/install/setup.bash && ros2 run rm75_manipulation arm_bench_language.py",
       "options": {
         "cwd": "${workspaceFolder}"
       },
@@ -134,7 +125,7 @@
     {
       "label": "Visual Grasp: 抓取蓝方块",
       "type": "shell",
-      "command": "source scripts/setup_env.sh && source ~/rm_ws/install/setup.bash && ros2 run go2_description arm_bench_visual_grasp.py --ros-args -p target_class:=blue_cube",
+      "command": "source scripts/setup_env.sh && source ~/rm_ws/install/setup.bash && ros2 run rm75_manipulation arm_bench_visual_grasp.py --ros-args -p target_class:=blue_cube",
       "options": {
         "cwd": "${workspaceFolder}"
       },
@@ -143,7 +134,7 @@
     {
       "label": "Visual Grasp: 简单抓取",
       "type": "shell",
-      "command": "source scripts/setup_env.sh && source ~/rm_ws/install/setup.bash && ros2 run go2_description arm_bench_visual_grasp.py",
+      "command": "source scripts/setup_env.sh && source ~/rm_ws/install/setup.bash && ros2 run rm75_manipulation arm_bench_visual_grasp.py",
       "options": {
         "cwd": "${workspaceFolder}"
       },

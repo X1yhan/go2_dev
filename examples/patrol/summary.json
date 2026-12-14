@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "task": "patrol",
+  "metrics": {
+    "stations": 3,
+    "max_error_m": 0.129964237357564,
+    "replans": 5,
+    "distance_m": 17.62391081629017
+  }
+}

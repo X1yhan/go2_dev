@@ -11,8 +11,12 @@ set +u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
-SCRIPTS="ros2_ws/src/go2_description/scripts"
+SCRIPTS="ros2_ws/src/rm75_manipulation/scripts"
 PKG="$SCRIPTS/arm_bench"
+MOBILE="ros2_ws/src/mobile_manipulation/scripts"
+for file in "$SCRIPTS"/arm_bench_{language,object_detector,planning_scene}.py "$PKG"/{language,detection,vision,world,skills,geometry,scene,objects,constants}.py "$MOBILE"/{grasp_ball,chase_grasp}.py ros2_ws/src/go2_vision/scripts; do
+    [[ -e "$file" ]] || { echo "Missing layer input: $file" >&2; exit 2; }
+done
 
 # 只匹配真正的 import 行：注释和 docstring 里出现 moveit_msgs 不算违反。
 IMPORT_RE='^[[:space:]]*(from|import)[[:space:]]+[A-Za-z_.]*(moveit_msgs|rclpy|cv2|tf2_ros|control_msgs|numpy)'
@@ -43,7 +47,7 @@ if [ -z "$hits" ]; then report ok "L2 干净（detection.py / vision.py / detect
 else report bad "L2 里出现 moveit_msgs:"; echo "$hits"; fi
 
 echo "铁律 3  moveit_msgs 只出现在 L3 与 L4 的固定文件里"
-ALLOWED="$PKG/world.py $PKG/skills.py $SCRIPTS/arm_bench_planning_scene.py $SCRIPTS/grasp_ball.py $SCRIPTS/chase_grasp.py"
+ALLOWED="$PKG/world.py $PKG/skills.py $SCRIPTS/arm_bench_planning_scene.py $MOBILE/grasp_ball.py $MOBILE/chase_grasp.py"
 hits=$(grep -rlE "$MV_RE" --include=*.py ros2_ws/src/ 2>/dev/null)
 unexpected=""
 for f in $hits; do

@@ -1,0 +1,46 @@
+{
+  "instruction": "把方块码垛成2层",
+  "actions": [
+    {
+      "target": "blue_cube",
+      "mode": "on_table",
+      "support": "",
+      "center": [
+        0.17,
+        0.18,
+        0.035
+      ]
+    },
+    {
+      "target": "red_cube",
+      "mode": "on_table",
+      "support": "",
+      "center": [
+        0.28,
+        0.18,
+        0.035
+      ]
+    },
+    {
+      "target": "cyan_cube",
+      "mode": "on_top",
+      "support": "blue_cube",
+      "center": [
+        0.17,
+        0.18,
+        0.10500000000000001
+      ]
+    },
+    {
+      "target": "purple_cube",
+      "mode": "on_top",
+      "support": "red_cube",
+      "center": [
+        0.28,
+        0.18,
+        0.10500000000000001
+      ]
+    }
+  ],
+  "schema_version": 1
+}

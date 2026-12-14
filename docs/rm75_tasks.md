@@ -34,7 +34,7 @@ scripts/start_arm_manual.sh    # MoveIt RViz 手动规划，需要桌面
 ## 不启动 ROS 的预览
 
 ```bash
-python3 ros2_ws/src/go2_description/scripts/arm_bench_task.py \
+python3 ros2_ws/src/rm75_manipulation/scripts/arm_bench_task.py \
   --instruction '把方块码垛成2层'
 ```
 
@@ -66,23 +66,23 @@ python3 ros2_ws/src/go2_description/scripts/arm_bench_task.py \
 ```bash
 source scripts/setup_env.sh
 source ~/rm_ws/install/setup.bash
-ros2 run go2_description arm_bench_task.py \
+ros2 run rm75_manipulation arm_bench_task.py \
   --plan /你的计划.json --execute --report /tmp/rm75-result.json
 ```
 
 手动启动必须使用同一工具配置：
 
 ```bash
-ros2 launch go2_description arm_bench.launch.py gripper_profile:=parallel_85
-ros2 launch go2_description arm_moveit.launch.py
-ros2 run go2_description arm_bench_object_detector.py
+ros2 launch rm75_manipulation arm_bench.launch.py gripper_profile:=parallel_85
+ros2 launch rm75_manipulation arm_moveit.launch.py
+ros2 run rm75_manipulation arm_bench_object_detector.py
 ```
 
 `report.json` 包括每步 `ok/code/reason/observations/held_object`。失败后停止后续步骤；不会自动重抓、自动松开正在持有的物体，或把未复检的放置算成功。取消确认失败会在 ROS 日志明确提示控制器状态未知。
 
 ## 夹爪选择与装配
 
-仿真任务和 RM75 的 RViz 展示默认加载项目自有的 [rm75_parallel_85.urdf](../ros2_ws/src/go2_description/urdf/rm75_parallel_85.urdf)，通过固定法兰关节装到 RM75 的 `tool0`。URDF 单独描述法兰、驱动壳体、导轨、滑块、指臂和指垫，各零件有对应的视觉或碰撞几何。Gazebo 和 MoveIt 使用同一装配模型。
+仿真任务和 RM75 的 RViz 展示默认加载项目自有的 [rm75_parallel_85.urdf](../ros2_ws/src/rm75_description/urdf/rm75_parallel_85.urdf)，通过固定法兰关节装到 RM75 的 `tool0`。URDF 单独描述法兰、驱动壳体、导轨、滑块、指臂和指垫，各零件有对应的视觉或碰撞几何。Gazebo 和 MoveIt 使用同一装配模型。
 
 | 参数 | 数值 |
 | --- | --- |
@@ -112,7 +112,7 @@ ros2 run go2_description arm_bench_object_detector.py
 先在已启动的同 profile 仿真里，运行机械臂示教/经典任务，同时在另一终端记录：
 
 ```bash
-ros2 run go2_description arm_bench_record.py \
+ros2 run rm75_manipulation arm_bench_record.py \
   --instruction '把蓝方块放到黄盒子上' --output /tmp/rm75-demo/episode-001 \
   --seconds 90 --fps 10
 ```
@@ -135,7 +135,7 @@ lerobot-train --policy.path=lerobot/smolvla_base \
 导出把时间戳重采样为固定 FPS，明显掉帧会拒绝。导出的 `rm75_contract.json` 在训练结束后复制到 `pretrained_model/`，与保存的 policy preprocessor/postprocessor 一起使用。模型输入为 `observation.images.camera1`、`observation.state`、`task`；输出是七个绝对关节弧度和夹爪内开口米。训练集应覆盖任务变化；少量固定场景数据不能证明泛化。
 
 ```bash
-ros2 run go2_description arm_bench_vla.py \
+ros2 run rm75_manipulation arm_bench_vla.py \
   --checkpoint /tmp/rm75-training/checkpoints/last/pretrained_model \
   --instruction '把蓝方块放到黄盒子上' \
   --urdf /tmp/arm_bench_moveit.urdf --device cpu --steps 50

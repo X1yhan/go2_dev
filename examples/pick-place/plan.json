@@ -1,0 +1,12 @@
+{
+  "instruction": "把蓝方块放到黄盒子上",
+  "actions": [
+    {
+      "target": "blue_cube",
+      "mode": "on_top",
+      "support": "yellow_box",
+      "center": null
+    }
+  ],
+  "schema_version": 1
+}

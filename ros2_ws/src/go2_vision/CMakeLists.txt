@@ -31,5 +31,11 @@ install(
   DESTINATION share/${PROJECT_NAME}
 )
 
+install(
+  DIRECTORY scripts/go2_perception
+  DESTINATION lib/${PROJECT_NAME}
+  PATTERN "__pycache__" EXCLUDE
+)
+
 ament_export_dependencies(rosidl_default_runtime)
 ament_package()

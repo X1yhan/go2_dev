@@ -5,7 +5,7 @@ import time
 from types import SimpleNamespace as NS
 import unittest
 
-BASE=Path(__file__).resolve().parents[1]/'ros2_ws/src/go2_description/scripts/arm_bench'
+BASE=Path(__file__).resolve().parents[1]/'ros2_ws/src/rm75_manipulation/scripts/arm_bench'
 
 def method(file, cls, name, globals_):
     tree=ast.parse((BASE/file).read_text())

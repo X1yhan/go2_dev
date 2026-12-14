@@ -13,7 +13,7 @@ class AssemblyTests(unittest.TestCase):
         self.assertLessEqual(p.joint_position(.085), p.travel)
         with self.assertRaises(ValueError): p.joint_position(.09)
     def test_model_limits_and_tcp(self):
-        path=ROOT/'ros2_ws/src/go2_description/scripts/build_arm_model.py'
+        path=ROOT/'ros2_ws/src/rm75_description/scripts/build_arm_model.py'
         spec=importlib.util.spec_from_file_location('builder', path)
         b=importlib.util.module_from_spec(spec); spec.loader.exec_module(b)
         model=b._simple_gripper_children(profile='parallel_85')
@@ -21,13 +21,13 @@ class AssemblyTests(unittest.TestCase):
         self.assertAlmostEqual(float(j.get('upper')),grippers.PROFILES['parallel_85'].travel)
         self.assertIsNotNone(model.find("link[@name='gripper_tcp']"))
     def test_world_xml_well_formed(self):
-        ET.parse(ROOT/'ros2_ws/src/go2_description/worlds/arm_bench.sdf')
+        ET.parse(ROOT/'ros2_ws/src/rm75_manipulation/worlds/arm_bench.sdf')
     def test_all_worlds_well_formed(self):
         for path in (ROOT/'ros2_ws/src').rglob('*.sdf'):
             with self.subTest(path=str(path)): ET.parse(path)
 
     def test_rm75_loads_the_standalone_gripper_model(self):
-        package = ROOT / 'ros2_ws/src/go2_description'
+        package = ROOT / 'ros2_ws/src/rm75_description'
         spec = importlib.util.spec_from_file_location(
             'builder', package / 'scripts/build_arm_model.py')
         builder = importlib.util.module_from_spec(spec)
@@ -36,7 +36,7 @@ class AssemblyTests(unittest.TestCase):
             arm = Path(directory) / 'arm.urdf'
             arm.write_text('<robot name="rm75"><link name="base_link"/><link name="Link7"/></robot>')
             assembled = ET.fromstring(builder.build(
-                '', str(arm), str(package), '', standalone=True,
+                '', str(arm), '', '', standalone=True,
                 gripper='rm75_parallel_85'))
         model = ET.parse(package / 'urdf/rm75_parallel_85.urdf').getroot()
         base = assembled.find("link[@name='gripper_base_link']")

@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "task": "pick-place",
+  "metrics": {
+    "steps": 1,
+    "instruction": "把蓝方块放到黄盒子上",
+    "placements": [
+      {
+        "target": "blue_cube",
+        "xy_error_m": 0.025371614722472884,
+        "z_error_m": 5.1354375334877744e-05
+      }
+    ]
+  }
+}

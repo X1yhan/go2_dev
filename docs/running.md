@@ -1,6 +1,8 @@
 # 启动指南
 
-本文档汇总 go2_dev 的启动方式:四足仿真(go2_description)、视觉仿真(vision_sim),
+实验室演示优先使用 [项目首页的 `./lab` 命令](../README.md)。下文保留单独启动节点和调试设备的步骤。
+
+本文档汇总 go2_dev 的启动方式:四足仿真(go2_control)、视觉仿真(vision_sim),
 以及命令行 / VSCode 图形化两种入口。所有命令都在仓库根目录 `~/go2_dev` 下执行。
 
 ## 0. 一次性准备:编译
@@ -23,7 +25,7 @@ source scripts/setup_env.sh
 脚本会 source ROS2 Humble 和 `ros2_ws/install/setup.bash`。
 未编译时脚本会提示先执行 colcon build。
 
-## 2. 四足仿真(go2_description)
+## 2. 四足仿真(go2_control)
 
 ### 先搞清楚:Gazebo 和 RViz 的关系
 
@@ -49,12 +51,12 @@ Gazebo(物理引擎 + 自带 3D 界面)          RViz(纯可视化,不做仿真)
 # 终端 A:拉起 Gazebo(服务器+窗口)、机器人、传感器、桥接、RViz、步态节点
 cd ~/go2_dev
 source scripts/setup_env.sh
-ros2 launch go2_description gazebo.launch.py sensors:=true walk:=true rviz:=true
+ros2 launch go2_control gazebo.launch.py sensors:=true walk:=true rviz:=true
 
 # 终端 B:键盘遥控(必须单独一个终端,要接收键盘输入)
 cd ~/go2_dev
 source scripts/setup_env.sh
-ros2 run go2_description go2_teleop.py
+ros2 run go2_control go2_teleop.py
 ```
 
 启动后应看到:Gazebo 窗口(狗 + 红箱/蓝柱 + 相机浮动小窗 + 雷达射线)、
@@ -65,7 +67,7 @@ RViz 窗口(机器人模型 / FrontCamera 图像 / LiDAR 点云)。
 **场景 2:不要 Gazebo 窗口(省显卡),只留 RViz**
 
 ```bash
-ros2 launch go2_description gazebo.launch.py sensors:=true walk:=true use_gui:=false rviz:=true
+ros2 launch go2_control gazebo.launch.py sensors:=true walk:=true use_gui:=false rviz:=true
 ```
 
 Gazebo 在后台算物理,画面全由 RViz 提供;遥控同上(另开终端)。
@@ -79,106 +81,37 @@ ros2 launch go2_description display.launch.py     # RViz + 关节滑块
 **场景 4:背上装 RM75 机械臂(URDF 拼接,纯显示)**
 
 ```bash
-ros2 launch go2_description display_arm.launch.py                 # RViz + 关节滑块
-ros2 launch go2_description display_arm.launch.py arm_variant:=rm_75_6f
+ros2 launch mobile_manipulation display_arm.launch.py                 # RViz + 关节滑块
+ros2 launch mobile_manipulation display_arm.launch.py arm_variant:=rm_75_6f
 ```
 
 - 挂点用官方载荷位 `load_link`(躯干顶面,`plate_xyz` 默认 `0 0 0.065`),
   机械臂 `base_link` 经 `arm_mount_joint` 固定其上;可用 `arm_xyz/arm_rpy` 微调
-- 拼接工具:`scripts/build_arm_model.py`(合并两份 URDF + 重写 `file://` 网格路径)
+- 拼接工具:`rm75_description/scripts/build_arm_model.py`(合并两份 URDF + 重写 `file://` 网格路径)
 - 机械臂 URDF 变体:`rm_75`(默认)/`rm_75_6f`(六维力)/`rm_75_6fb`
 - 依赖 `third_party/ros2_rm_robot`;换路径用 `arm_root:=...` 或环境变量 `RM_ROBOT_ROOT`
 - **末端默认全装**:D435i(`camera:=d435i`,旁挂 `camera_xyz/rpy`)+ AG95 二指爪
   (`gripper:=ag95`,法兰 `tool0`,`gripper_rpy` 默认 `0 -1.5708 0`);不装用 `camera:=none`/`gripper:=none`
 
-**场景 5:狗在 Gazebo 里 + 机械臂受控 + MoveIt 规划(去指定点)**
+**场景 5：狗载 RM75 整机仿真**
 
 ```bash
-# 一次性:编译 RealMan SDK(独立工作空间,见 third_party/ros2_rm_robot/README_CN.md)
-#   mkdir -p ~/rm_ws/src && cp -r ... && colcon build
-
-# 终端 A:仿真(狗站住 + 机械臂),19 个关节一套 controller_manager
-ros2 launch go2_description gazebo.launch.py arm:=true walk:=true auto_forward:=false
-
-# 终端 B:MoveIt2 + RViz
-source ~/rm_ws/install/setup.bash
-ros2 launch go2_description arm_moveit.launch.py
+ros2 launch mobile_manipulation gazebo.launch.py walk:=true auto_forward:=false
+# 在另一个已加载相同工作区的终端核对控制器
+ros2 control list_controllers
 ```
 
-RViz 里用 MotionPlanning 面板拖动末端目标 → Plan & Execute,机械臂就会规划过去。
-已验证:目标点 (0.3, 0, 0.3)(base_link 系)可达,末端误差 ~2cm。
-控制器:`joint_group_position_controller`(12 腿)+ `rm_group_controller`
-(JointTrajectoryController,7 臂)+ `gripper_controller` + joint_state_broadcaster。
-注意:MoveIt 目前按"臂的基座固定"规划,狗要站着;狗走动中的规划后续再做。
-
-**场景 6:简单抓取(仿真,MoveIt + 夹爪)**
-
-```bash
-# 0) 清理残留(每次开跑前建议执行;会杀掉所有 Gazebo/ROS 仿真进程)
-~/go2_dev/scripts/kill_sim.sh --force
-
-# 终端 A:仿真(狗 + RM75 + D435i + AG95;物理用简化平行爪)
-cd ~/go2_dev && source scripts/setup_env.sh
-ros2 launch go2_description gazebo.launch.py arm:=true walk:=true auto_forward:=false
-
-# 终端 B:MoveIt(等 A 起来后;依赖 ~/rm_ws 里的 RealMan SDK)
-source ~/rm_ws/install/setup.bash
-ros2 launch go2_description arm_moveit.launch.py
-
-# 终端 C:抓取演示(等 B 起来后)
-source ~/rm_ws/install/setup.bash
-# 当前世界默认球在 x=1.5(给追球脚本用),先复位到机械臂前方
-ros2 service call /world/go2_sim/set_pose ros_gz_interfaces/srv/SetEntityPose \
-  "{entity: {name: grasp_ball, type: 2}, pose: {position: {x: 0.35, y: 0.25, z: 0.30}, orientation: {w: 1.0}}}"
-ros2 run go2_description grasp_ball.py
-```
-
-流程:球复位 → 臂回零 → 开爪 → MoveIt 到预抓取位 → 笛卡尔直线下探 →
-夹爪闭合 → 直线抬起 → 校验球被抬起(球从 z=0.30 抬到约 0.45)。
-
-自检:
-```bash
-ros2 control list_controllers                # 4 个 active(腿/臂/夹爪/broadcaster)
-ign model --model go2 | grep "Name: Link"    # Link1~Link7 共 7 条
-```
-
-说明:
-- 目标球是**浮空的绿色小球 `grasp_ball`(r=0.05,z=0.30m,无重力+速度衰减)**;
-  抓过一次后需要**重启终端 A**重置
-
-**场景 7:追球抓取(狗走过去 + 折叠监控姿态 + 抓动态浮空球)**
-
-```bash
-~/go2_dev/scripts/kill_sim.sh --force
-# 终端 A:仿真
-cd ~/go2_dev && source scripts/setup_env.sh
-ros2 launch go2_description gazebo.launch.py arm:=true walk:=true auto_forward:=false
-# 终端 B:MoveIt
-source ~/rm_ws/install/setup.bash
-ros2 launch go2_description arm_moveit.launch.py
-# 终端 C:追球抓取(脚本自己驱动小球摆动)
-source ~/rm_ws/install/setup.bash
-ros2 run go2_description chase_grasp.py
-```
-
-流程(球**全程运动**):臂折叠到监控姿态(`[0,1.57,-1.2,0.4,0,0,0]`,相机朝前)
-→ 狗追球(y ±0.35m @0.06 m/s,真值坐标)→ 停在 0.42m → 预测 3s 后拦截点、快移过去
-(爪张开等球进来)→ 球 3s 内没穿过就重新预测(最多 3 次)→ 球进爪瞬间 0.4s 快速闭合
-→ 停遥控 → 抬起。实测:第 3 次预测抓获,球 z 0.300 → 0.413。
-参数见脚本顶部:`BALL_AMP/BALL_SPEED/STOP_DIST/MONITOR_POSE/PLAN_T/MOVE_SCALE/CLOSE_TIME`。
-- 仿真物理用"简化平行爪"(真 AG95 的四连杆机构仅用于显示)
-- 红球 `red_ball`(r=0.15,地面)仍留给视觉链路
-- 环境:~/.bashrc 已指向 `~/go2_dev/ros2_ws/install`;RealMan SDK 在 `~/rm_ws`
+应看到腿部、机械臂、夹爪和关节状态四个控制器处于 active。整机使用简化夹爪。`mobile_manipulation/scripts/` 保留了 `grasp_ball.py` 和 `chase_grasp.py` 研究脚本，它们还需要匹配整机模型的规划环境。独立臂台的 `arm_moveit.launch.py` 读取工作台专用模型。旧版整机抓球记录不计入当前四项实验验收。
 
 ### 命令与参数速查
 
 | 命令 | 说明 |
 | --- | --- |
-| `ros2 launch go2_description gazebo.launch.py` | Gazebo 站姿(默认打开 GUI) |
-| `ros2 launch go2_description gazebo.launch.py walk:=true` | Gazebo 对角小跑(开环步态) |
-| `ros2 launch go2_description gazebo.launch.py sensors:=true` | 加装狗载前视相机 + 激光雷达 |
-| `ros2 launch go2_description gazebo.launch.py sensors:=true rviz:=true` | 同上,并开 RViz2 看相机画面/点云 |
-| `ros2 launch go2_description gazebo.launch.py use_gui:=false` | 无界面(仅 Gazebo 服务器) |
+| `ros2 launch go2_control gazebo.launch.py` | Gazebo 站姿(默认打开 GUI) |
+| `ros2 launch go2_control gazebo.launch.py walk:=true` | Gazebo 对角小跑(开环步态) |
+| `ros2 launch go2_control gazebo.launch.py sensors:=true` | 加装狗载前视相机 + 激光雷达 |
+| `ros2 launch go2_control gazebo.launch.py sensors:=true rviz:=true` | 同上,并开 RViz2 看相机画面/点云 |
+| `ros2 launch go2_control gazebo.launch.py use_gui:=false` | 无界面(仅 Gazebo 服务器) |
 | `ros2 launch go2_description display.launch.py` | RViz2 + 关节滑块 |
 
 launch 参数:
@@ -210,11 +143,11 @@ Gazebo GUI 里相机会自动弹出画面窗口,雷达射线也会绘制;RViz �
 
 ```bash
 # 终端 A:仿真 + 步态节点
-ros2 launch go2_description gazebo.launch.py walk:=true rviz:=true
+ros2 launch go2_control gazebo.launch.py walk:=true rviz:=true
 
 # 终端 B:键盘遥控
 source scripts/setup_env.sh
-ros2 run go2_description go2_teleop.py
+ros2 run go2_control go2_teleop.py
 ```
 
 按键:`w/s` 前进/后退,`a/d` 或 `q/e` 左转/右转,`k` 或空格停止,`+/-` 加减速,`x` 退出。
@@ -236,7 +169,7 @@ ros2 topic pub -r 10 /cmd_vel geometry_msgs/msg/Twist \
 
 ```bash
 # 终端 A:仿真(相机+雷达),步态节点原地站立
-ros2 launch go2_description gazebo.launch.py sensors:=true walk:=true auto_forward:=false
+ros2 launch go2_control gazebo.launch.py sensors:=true walk:=true auto_forward:=false
 
 # 终端 B:运动目标 + 检测 + 融合定位 + 评估
 ros2 launch go2_vision vision_pipeline.launch.py trajectory:=sine speed:=0.5 amplitude:=0.5
@@ -259,7 +192,7 @@ ros2 launch go2_vision vision_pipeline.launch.py trajectory:=sine speed:=0.5 amp
 
 ```bash
 # 终端 A:仿真(相机+雷达),步态节点原地待命
-ros2 launch go2_description gazebo.launch.py sensors:=true walk:=true auto_forward:=false
+ros2 launch go2_control gazebo.launch.py sensors:=true walk:=true auto_forward:=false
 
 # 终端 B:球在 2.0~3.5m 往返移动,狗保持 ~1.2m 跟随(边看边修正)
 ros2 launch go2_vision vision_pipeline.launch.py \
@@ -273,6 +206,41 @@ ros2 launch go2_vision vision_pipeline.launch.py \
   `wz_max`(0.8 指令 ≈ 0.5 rad/s 实际)
 - 注意:伺服和键盘遥控别同时开(都在发 `/cmd_vel`)
 
+### 独立 Go2 按航点自主行走
+
+在 Ubuntu 22.04 的 ROS 2 Humble / Gazebo Fortress 环境中，从仓库根目录编译并启动：
+
+```bash
+source /opt/ros/humble/setup.bash
+(cd ros2_ws && colcon build --symlink-install --packages-up-to go2_navigation)
+source scripts/setup_env.sh
+ros2 launch go2_navigation go2_route.launch.py
+```
+
+仿真只加载 Go2 和平地。默认路线是一条边长 1.2 米的方形路线，
+从原点出发，经过四个航点后回到原点附近站住。终端显示每个航点的实测坐标和完成状态。
+在 SSH 终端或服务器上运行时，可加 `use_gui:=false`。按 Ctrl+C 退出仿真。
+
+自定义路线时，把 [示例配置](../ros2_ws/src/go2_navigation/config/go2_route.yaml) 复制为自己的 YAML。
+坐标使用 Gazebo 世界坐标系，单位为米，格式如下：
+
+```yaml
+waypoints:
+  - [1.2, 0.0]
+  - [1.2, 1.2]
+  - [0.0, 1.2]
+  - [0.0, 0.0]
+```
+
+```bash
+ros2 launch go2_navigation go2_route.launch.py route_file:="$PWD/my_route.yaml"
+```
+
+到点半径为 0.12 米。Go2 按顺序走向各航点，转弯处会根据方向差减速或原地转向。
+到终点后，Go2 停稳并确认仍在到点范围内，才报告路线完成。
+里程计中断时停止，恢复并稳定后继续当前航点。该模式适用于空旷平地，同时启动键盘遥控或
+视觉伺服会有多个节点控制同一个 `/cmd_vel`。需要重新走路线时，退出并重新启动仿真。
+
 ## 2.5 独立机械臂仿真(arm_bench)
 
 不启动 Go2,只仿真 RM75 机械臂:基座固定在 0.6m 正方体桌面上,Link7 末端带
@@ -281,10 +249,10 @@ D435i RGB-D 相机和简化 AG95 二指夹爪。
 ```bash
 cd ~/go2_dev && source scripts/setup_env.sh
 
-ros2 launch go2_description arm_bench.launch.py                 # Gazebo GUI
-ros2 launch go2_description arm_bench.launch.py use_gui:=false  # 无界面
-ros2 launch go2_description arm_bench.launch.py rviz:=true      # + RViz
-ros2 launch go2_description arm_bench.launch.py view:=true      # + 相机画面窗口
+ros2 launch rm75_manipulation arm_bench.launch.py                 # Gazebo GUI
+ros2 launch rm75_manipulation arm_bench.launch.py use_gui:=false  # 无界面
+ros2 launch rm75_manipulation arm_bench.launch.py rviz:=true      # + RViz
+ros2 launch rm75_manipulation arm_bench.launch.py view:=true      # + 相机画面窗口
 ```
 
 需要 MoveIt2 时另开终端:
@@ -292,7 +260,7 @@ ros2 launch go2_description arm_bench.launch.py view:=true      # + 相机画面
 ```bash
 cd ~/go2_dev && source scripts/setup_env.sh
 source ~/rm_ws/install/setup.bash
-ros2 launch go2_description arm_moveit.launch.py
+ros2 launch rm75_manipulation arm_moveit.launch.py
 ```
 
 启动内容:
@@ -325,7 +293,7 @@ ros2 launch go2_description arm_moveit.launch.py
 cd ~/go2_dev && source scripts/setup_env.sh
 
 # 键盘示教:1..7 选关节,w/s 正负转,+/- 调步长,g 夹爪,0 零位,f forward,p 状态,q 退出
-ros2 run go2_description arm_bench_teleop.py
+ros2 run rm75_control arm_bench_teleop.py
 ```
 
 笛卡尔点动可用 MoveIt2 的 RViz MotionPlanning 拖动末端后 Plan & Execute;
@@ -340,18 +308,18 @@ ros2 run go2_description arm_bench_teleop.py
 
 ```bash
 # 终端 A:机械臂仿真(先启动)
-ros2 launch go2_description arm_bench.launch.py rviz:=true view:=true
+ros2 launch rm75_manipulation arm_bench.launch.py rviz:=true view:=true
 # 终端 B:MoveIt(必须在 A 之后,用装配 URDF)
 source ~/rm_ws/install/setup.bash
-ros2 launch go2_description arm_moveit.launch.py
+ros2 launch rm75_manipulation arm_moveit.launch.py
 # 终端 C:检测
-ros2 run go2_description arm_bench_object_detector.py
+ros2 run rm75_manipulation arm_bench_object_detector.py
 # 终端 D:扫描+抓取
 source ~/rm_ws/install/setup.bash
-ros2 run go2_description arm_bench_visual_grasp.py --ros-args -p target_class:=blue_cube
+ros2 run rm75_manipulation arm_bench_visual_grasp.py --ros-args -p target_class:=blue_cube
 
 # 只扫描(不抓)
-ros2 run go2_description arm_bench_visual_grasp.py --ros-args -p scan_only:=true
+ros2 run rm75_manipulation arm_bench_visual_grasp.py --ros-args -p scan_only:=true
 ```
 
 - 扫描 6 个观察位(默认位最后),两轮仍找不到就停止
@@ -381,7 +349,7 @@ scripts/start_arm_bench.sh
 抓放、码垛和分类入口见 [RM75 任务手册](rm75_tasks.md)。
 
 手动分终端(可选):先启动 arm_bench + arm_moveit + arm_bench_object_detector,
-再运行 `ros2 run go2_description arm_bench_language.py`。
+再运行 `ros2 run rm75_manipulation arm_bench_language.py`。
 
 ```text
 指令> 把红球放到黄盒子旁边
@@ -457,16 +425,16 @@ ros2 run rqt_image_view rqt_image_view /target/debug_image    # 检测框
 
 Gazebo 和 RViz2 本身就是图形窗口,由 launch 自动打开(`use_gui:=true`)。
 
-注意:`.vscode/tasks.json` 目前只有 go2_description 的任务,
+注意:`.vscode/tasks.json` 已按包名分配启动任务,
 vision_sim 还没有对应任务,需要命令行启动。
 
 ## 5. 停止与清理
 
 - 在运行 launch 的终端按 `Ctrl+C` 即可停止。
-- 有残留进程就用 `scripts/kill_sim.sh` 一键清理(Gazebo / ros_gz / RViz 等,
-  注意会杀掉本机所有 Gazebo 实例);顽固进程用 `scripts/kill_sim.sh --force`。
-- 不要在命令行里直接 `pkill -f "vision_sim.launch"`(会自匹配杀掉当前 shell);
-  需要手写 pgrep 时把关键字拆成 `[x]` 形式,例如 `pgrep -f "ign[ ]gazebo"`。
+- 在 Ubuntu 上运行 `scripts/kill.sh`，清理当前用户启动的 Gazebo，以及 Go2 巡检、
+  RM75 台架和视觉仿真的启动器、子进程与残留节点。脚本先请求正常退出，再强制清理残留。
+- `scripts/kill.sh --dry-run` 可以预览范围，`scripts/kill.sh --force` 会直接结束所列进程。
+  旧的 `scripts/kill_sim.sh` 调用同一个清理入口。
 
 ## 常见问题
 

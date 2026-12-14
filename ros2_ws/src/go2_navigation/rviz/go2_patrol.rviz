@@ -1,0 +1,55 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: 巡检路线
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: 1 m grid
+      Enabled: true
+      Value: true
+      Plane Cell Count: 14
+      Cell Size: 1
+      Color: 82; 91; 104
+    - Class: rviz_default_plugins/Path
+      Name: Planned route
+      Enabled: true
+      Value: true
+      Color: 56; 208; 236
+      Line Style: Billboards
+      Line Width: 0.07
+      Topic:
+        Durability Policy: Transient Local
+        Value: /go2/patrol/path
+    - Class: rviz_default_plugins/Path
+      Name: Walked route
+      Enabled: true
+      Value: true
+      Color: 112; 220; 131
+      Line Style: Billboards
+      Line Width: 0.04
+      Topic:
+        Durability Policy: Transient Local
+        Value: /go2/patrol/trail
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Inspection stations
+      Enabled: true
+      Value: true
+      Topic:
+        Durability Policy: Transient Local
+        Value: /go2/patrol/markers
+  Enabled: true
+  Global Options:
+    Background Color: 29; 35; 44
+    Fixed Frame: world
+    Frame Rate: 30
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Name: Patrol overview
+      Scale: 90
+      X: 1.6
+      Y: 0.35
+Window Geometry:
+  Width: 1040
+  Height: 760

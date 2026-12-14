@@ -1,0 +1,6 @@
+# Gazebo world coordinates [x, y] in metres. Go2 starts at [0, 0].
+waypoints:
+  - [1.2, 0.0]
+  - [1.2, 1.2]
+  - [0.0, 1.2]
+  - [0.0, 0.0]

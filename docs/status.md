@@ -173,9 +173,9 @@ PLACE SUCCESS blue_cube -> yellow_box: visual base (0.259, 0.160, 0.105),
   - 已知不稳定:球形叠放偶发滚落导致视觉复检 `PLACE unverified`(球跑出视野),
     这是重构前就有的固有问题,与分层无关;叠放建议用方块/圆柱
 - **升级注意**:`CMakeLists.txt` 新增了 `install(DIRECTORY scripts/arm_bench ...)`,
-  所以 `git pull` 之后必须 `colcon build --packages-select go2_description --symlink-install`
+  所以 `git pull` 之后必须 `colcon build --packages-up-to rm75_manipulation --symlink-install`
   一次(之后再改 `.py` 就不用 build 了)。不 build 会 `ModuleNotFoundError: arm_bench`。
-- 离线回归:`python3 ros2_ws/src/go2_description/scripts/test_arm_bench_pure.py`
+- 离线回归:`python3 ros2_ws/src/rm75_manipulation/scripts/test_arm_bench_pure.py`
   (纯 stdlib,不需要 source ROS;覆盖中文解析 / 抓放几何 / 尺寸表 / 场景融合)。
   分层检查:`./scripts/check_layers.sh`(三条铁律,违反退出码 1)。
 
@@ -334,7 +334,7 @@ PLACE SUCCESS blue_cube -> yellow_box: visual base (0.259, 0.160, 0.105),
   `ReliabilityPolicy.BEST_EFFORT`,否则收不到帧
 
 ### 狗载传感器仿真(2026-09-21)
-- `ros2 launch go2_description gazebo.launch.py sensors:=true [rviz:=true]`
+- `ros2 launch go2_control gazebo.launch.py sensors:=true [rviz:=true]`
 - 相机:1280x720@30,Gazebo GUI 弹窗/RViz 可见;雷达:16x720@10Hz 点云+地面回波,
   与 vision_sim 的 RGBD 链路不同,这里直接用 Gazebo 原生 sensor
 - 关键改动:`gazebo.launch.py`(sensors/rviz/lidar_x,y,z/gz_world_name 参数、
@@ -442,10 +442,10 @@ ros2 launch vision_sim vision_sim.launch.py pipeline:=false visualize:=true   # 
 ros2 launch vision_sim vision_sim.launch.py trajectory:=circle speed:=0.7
 ros2 run rqt_image_view rqt_image_view /viz/camera/image       # 看彩色画面
 
-ros2 launch go2_description gazebo.launch.py sensors:=true rviz:=true  # 狗载相机+雷达
+ros2 launch go2_control gazebo.launch.py sensors:=true rviz:=true  # 狗载相机+雷达
 ros2 run rqt_image_view rqt_image_view /go2/camera/image       # 狗载相机画面
-ros2 launch go2_description gazebo.launch.py walk:=true        # 步态节点(接收 /cmd_vel)
-ros2 run go2_description go2_teleop.py                         # 键盘遥控(需 walk 已开)
+ros2 launch go2_control gazebo.launch.py walk:=true        # 步态节点(接收 /cmd_vel)
+ros2 run go2_control go2_teleop.py                         # 键盘遥控(需 walk 已开)
 
 ros2 launch go2_vision yolo_d435i.launch.py                    # 真机:相机+YOLO+rqt(标注图)
 ros2 launch go2_vision yolo_d435i.launch.py view:=false        # 不弹 rqt 窗口

@@ -1,0 +1,30 @@
+{
+  "passed": true,
+  "task": "sort",
+  "metrics": {
+    "steps": 4,
+    "instruction": "把方块分类摆放",
+    "placements": [
+      {
+        "target": "blue_cube",
+        "xy_error_m": 0.0020347165186441196,
+        "z_error_m": 4.511991641420465e-09
+      },
+      {
+        "target": "red_cube",
+        "xy_error_m": 0.0046316246764782736,
+        "z_error_m": 0.0
+      },
+      {
+        "target": "cyan_cube",
+        "xy_error_m": 0.004630402660563074,
+        "z_error_m": 9.358341528931113e-07
+      },
+      {
+        "target": "purple_cube",
+        "xy_error_m": 0.004630793789381333,
+        "z_error_m": 2.0033432246435723e-08
+      }
+    ]
+  }
+}

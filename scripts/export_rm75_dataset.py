@@ -7,7 +7,7 @@ import sys
 import numpy as np
 
 ROOT=Path(__file__).resolve().parents[1]
-sys.path.insert(0,str(ROOT/'ros2_ws/src/go2_description/scripts'))
+sys.path.insert(0,str(ROOT/'ros2_ws/src/rm75_manipulation/scripts'))
 from arm_bench.policy import STATE_NAMES, resample_indices
 
 

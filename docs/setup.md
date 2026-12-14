@@ -1,5 +1,7 @@
 # 环境搭建指南
 
+只跑巡检可先完成第 1～3 节，并使用已有的项目目录。RM75 需要第 4 节和 Gazebo 开发包。四个预设任务都不依赖 YOLO、真机驱动或模型权重。可用 `./lab doctor` 检查。
+
 从干净的 Ubuntu 22.04 开始，逐步搭出 go2_dev 的完整开发环境（仿真 → 视觉 → 机械臂 → 真机）。
 版本清单见 `docs/versions.md`，启动方式见 `docs/running.md`。
 
@@ -13,7 +15,7 @@
 | ros_gz | 0.244.25（gz ↔ ROS2 桥） |
 | ros2_control / ros2_controllers | 2.54.0 / 2.53.3 |
 | gz_ros2_control | 0.7.20 |
-| MoveIt2 | apt ros-humble-moveit（狗背 RM75 规划用） |
+| MoveIt2 | apt ros-humble-moveit（RM75 工作台规划用） |
 | xacro / cv_bridge / vision_msgs | 2.1.1 / 3.2.1 / 4.1.1 |
 | realsense2_description | 4.58.4（apt，仿真用） |
 | librealsense2 / realsense2_camera | 2.58.4 / 4.58.4（真机 D435i） |
@@ -62,8 +64,9 @@ sudo apt install -y \
   ros-humble-robot-state-publisher ros-humble-rviz2 \
   ros-humble-tf2-ros ros-humble-tf2-geometry-msgs \
   ros-humble-cv-bridge ros-humble-vision-msgs ros-humble-rqt-image-view \
-  ros-humble-realsense2-description \
-  python3-opencv python3-numpy
+  ros-humble-ament-cmake-python ros-humble-sensor-msgs-py \
+  ros-humble-realsense2-description python3-yaml \
+  python3-opencv python3-numpy python3-pytest
 ```
 
 说明：
@@ -74,12 +77,16 @@ sudo apt install -y \
 ## 4. 机械臂依赖（MoveIt2 + RealMan SDK）
 
 ```bash
-sudo apt install -y ros-humble-moveit
+sudo apt install -y ros-humble-moveit libignition-gazebo6-dev
 ```
 
 RealMan SDK 必须放在**独立工作空间**编译（`~/rm_ws`），命令与官方一致：
 
 ```bash
+# 已有 SDK 时跳过 clone 和 checkout。
+mkdir -p ~/go2_dev/third_party
+git clone -b humble https://github.com/RealManRobot/ros2_rm_robot.git ~/go2_dev/third_party/ros2_rm_robot
+git -C ~/go2_dev/third_party/ros2_rm_robot checkout c941b56
 mkdir -p ~/rm_ws/src
 cp -r ~/go2_dev/third_party/ros2_rm_robot ~/rm_ws/src/
 cd ~/rm_ws
@@ -141,8 +148,7 @@ source /opt/ros/humble/setup.bash
 colcon build
 ```
 
-共 3 个包：`go2_description`（模型/仿真/步态）、`vision_sim`（独立视觉验证）、
-`go2_vision`（狗载视觉）。可在 VSCode 里 `Ctrl+Shift+B` 一键构建。
+工作区含 10 个 ROS 2 包。按需构建见[架构说明](architecture.md#独立构建)。可在 VSCode 里 `Ctrl+Shift+B` 一键构建。
 
 ## 8. 模型权重（YOLO）
 
@@ -171,21 +177,20 @@ cd ~/go2_dev && source scripts/setup_env.sh
 ros2 launch go2_description display.launch.py
 
 # ② Gazebo 站姿 / 走路
-ros2 launch go2_description gazebo.launch.py
-ros2 launch go2_description gazebo.launch.py walk:=true
+ros2 launch go2_control gazebo.launch.py
+ros2 launch go2_control gazebo.launch.py walk:=true
 
 # ③ 狗载相机 + 雷达（RViz 看图像/点云）
-ros2 launch go2_description gazebo.launch.py sensors:=true rviz:=true
+ros2 launch go2_control gazebo.launch.py sensors:=true rviz:=true
 
 # ④ 独立视觉仿真全链路
 ros2 launch vision_sim vision_sim.launch.py use_gui:=false rviz:=false
 
-# ⑤ 狗背 RM75 + MoveIt（需先完成第 4 步）
-ros2 launch go2_description gazebo.launch.py arm:=true walk:=true auto_forward:=false
-source ~/rm_ws/install/setup.bash && ros2 launch go2_description arm_moveit.launch.py
+# ⑤ 狗背 RM75 仿真（需先完成第 4 步）
+ros2 launch mobile_manipulation gazebo.launch.py arm:=true walk:=true auto_forward:=false
 
 # ⑥ 独立 RM75 桌面仿真（带 D435i RGB-D + 夹爪）
-ros2 launch go2_description arm_bench.launch.py use_gui:=false
+ros2 launch rm75_manipulation arm_bench.launch.py use_gui:=false
 ```
 
 清理残留进程：`scripts/kill_sim.sh`（顽固情况 `--force`）。

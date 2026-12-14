@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Go2 实验室 · 仿真记录</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #f0f6fa;
+      --dim: #a0b2bf;
+      --line: #304151;
+      --green: #74edbf;
+      --orange: #ffb86a;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #0c131c;
+      color: var(--ink);
+      font:
+        15px/1.55 -apple-system,
+        BlinkMacSystemFont,
+        "PingFang SC",
+        "Microsoft YaHei",
+        sans-serif;
+      margin: 0;
+    }
+    main {
+      width: min(1180px, 94%);
+      margin: 30px auto;
+    }
+    header,
+    .row,
+    .legend,
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    header,
+    .row {
+      justify-content: space-between;
+    }
+    header {
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 20px;
+    }
+    small,
+    footer,
+    .legend,
+    p {
+      color: var(--dim);
+      font-size: 13px;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: 28px;
+      letter-spacing: 1px;
+    }
+    h2 {
+      font-size: 17px;
+    }
+    .tag {
+      color: var(--green);
+      border: 1px solid #30594e;
+      background: #13342f;
+      padding: 6px 13px;
+      border-radius: 20px;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin: 24px 0;
+    }
+    strong,
+    output,
+    .brand {
+      font-variant-numeric: tabular-nums;
+      font-family: ui-monospace, monospace;
+    }
+    strong {
+      display: block;
+      font-size: clamp(21px, 3vw, 34px);
+      line-height: 1.35;
+    }
+    strong span {
+      color: var(--dim);
+      font-size: 15px;
+      font-weight: 400;
+    }
+    .brand {
+      color: var(--green);
+      letter-spacing: 2px;
+      font-weight: 600;
+      font-size: 12px;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(280px, 31%);
+      gap: 18px;
+    }
+    section,
+    aside {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: #121e2a;
+      padding: 20px;
+    }
+    svg {
+      width: 100%;
+      display: block;
+      margin: 12px 0;
+      max-height: 55vh;
+    }
+    svg text {
+      font-family: ui-monospace, monospace;
+    }
+    .legend {
+      gap: 13px;
+    }
+    .legend i {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      margin-right: 5px;
+    }
+    .controls {
+      border-top: 1px solid var(--line);
+      padding-top: 16px;
+      gap: 12px;
+    }
+    input {
+      flex: 1;
+      min-width: 65px;
+      accent-color: var(--green);
+    }
+    button,
+    select {
+      font: inherit;
+      cursor: pointer;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      color: var(--ink);
+      background: #1d2d3b;
+      padding: 7px 12px;
+    }
+    button:hover,
+    select:hover,
+    button:focus-visible {
+      border-color: var(--green);
+    }
+    #play {
+      background: var(--green);
+      color: #09261f;
+      font-weight: 600;
+      min-width: 74px;
+    }
+    .station {
+      text-align: left;
+      width: 100%;
+      padding: 16px;
+      margin-top: 12px;
+      background: #162635;
+    }
+    .station b {
+      display: block;
+      margin-bottom: 7px;
+    }
+    .station small {
+      display: block;
+    }
+    .station.active {
+      border-color: var(--green);
+    }
+    aside h2 + p {
+      margin-top: 6px;
+    }
+    aside hr {
+      margin: 22px 0;
+      border: 0;
+      border-top: 1px solid var(--line);
+    }
+    footer {
+      margin-top: 14px;
+    }
+    output {
+      font-size: 14px;
+    }
+    @media (max-width: 800px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+      .stats {
+        grid-template-columns: 1fr 1fr;
+      }
+      section,
+      aside {
+        padding: 14px;
+      }
+      h1 {
+        font-size: 23px;
+      }
+      .controls {
+        gap: 7px;
+      }
+      button,
+      select {
+        padding: 6px;
+      }
+      main {
+        margin: 16px auto;
+      }
+    }
+    nav {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 18px;
+    }
+    nav button {
+      font-size: 14px;
+      color: #b8c8d5;
+    }
+    nav button[aria-pressed="true"] {
+      background: #214238;
+      color: var(--green);
+      border-color: #477e70;
+    }
+    .arm .station {
+      padding: 12px;
+    }
+    .arm svg {
+      max-height: 48vh;
+    }
+    #point {
+      font:
+        14px/1.8 ui-monospace,
+        monospace;
+      color: #c2d5e2;
+    }
+    @media (max-width: 480px) {
+      nav {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <div>
+        <div class="brand">GO2　/　GAZEBO FORTRESS</div>
+        <h1>自主巡检 · 轨迹回放</h1>
+      </div>
+      <div class="tag">✓ 巡检验收通过</div>
+    </header>
+    <nav aria-label="实验切换"></nav>
+    <div class="stats" id="stats"></div>
+    <div id="stage"></div>
+    <template id="patrol">
+      <div class="layout">
+        <section>
+          <div class="row">
+            <h2>巡检地图</h2>
+            <div class="legend">
+              <span><i style="background: #74edbf"></i>实测轨迹</span
+              ><span><i style="background: #627e99"></i>固定设备</span
+              ><span><i style="background: #ffb86a"></i>临时货箱</span>
+            </div>
+          </div>
+          <svg
+            viewBox="0 0 760 590"
+            role="img"
+            aria-label="Go2 在世界坐标系中的巡检路线，网格间距为一米"
+          ></svg>
+          <div class="controls">
+            <button id="play">回放</button
+            ><input aria-label="轨迹采样点" id="progress" type="range" min="0" step="1" />
+            <output id="distance"></output
+            ><select aria-label="播放速度" id="speed">
+              <option value="0.5">0.5×</option>
+              <option selected value="1">1×</option>
+              <option value="2">2×</option>
+              <option value="4">4×</option>
+            </select>
+          </div>
+        </section>
+        <aside>
+          <h2 id="count"></h2>
+          <p>点击站点，查看到站位置。</p>
+          <div id="stations"></div>
+          <hr />
+          <div class="row">
+            <h2>路径重规划</h2>
+            <button id="event">定位事件</button>
+          </div>
+          <p id="detail" style="margin-top: 12px"></p>
+          <hr />
+          <div class="row"><small>坐标系　world · 米</small><button id="save">导出 JSON</button></div>
+        </aside>
+      </div>
+      <footer>
+        数据来自 Gazebo 仿真里程计。网格间距 1
+        米，地图叠加任务配置和投放后的货箱位置。回放按轨迹采样点推进，不代表实际行走速度。里程为采样折线长度。
+      </footer>
+    </template>
+    <template id="arm">
+      <div class="layout arm">
+        <section>
+          <div class="row">
+            <h2>放置结果 · 空间示意</h2>
+            <div class="legend">base_link　/　米</div>
+          </div>
+          <svg viewBox="0 0 760 510" role="img" aria-label="按放置后视觉测量坐标绘制的方块示意"></svg>
+          <div class="controls" id="point"></div>
+        </section>
+        <aside>
+          <h2 id="count"></h2>
+          <p>选择步骤，查看放置后的视觉复检结果。</p>
+          <div id="stations"></div>
+          <hr />
+          <div class="row">
+            <small>误差限值　XY 35 mm · Z 25 mm</small><button id="save">导出 JSON</button>
+          </div>
+        </aside>
+      </div>
+      <footer>
+        示意图按各步放置后的测量值绘制。后续步骤可能移动先前物体，图中不含未操作的其他物体。仿真使用关节插件辅助抓持，未验证实物摩擦和夹持力。
+      </footer>
+    </template>
+  </main>
+  <script id="data" type="application/json">
+    [{"report": {"status": "complete", "reason": null, "stations_total": 3, "visited": [{"station": "站点 A · 配电柜", "target_xy": [2.5, 0.0], "actual_xy": [2.377126055287449, 0.028845885995982066], "goal_error_m": 0.12621446600178704, "laser": {"valid_returns": 88, "nearest_return_m": 0.932}}, {"station": "站点 B · 设备区", "target_xy": [4.3, 1.9], "actual_xy": [4.209560671766916, 1.9793546495107588], "goal_error_m": 0.1203180472340992, "laser": {"valid_returns": 68, "nearest_return_m": 0.607}}, {"station": "起点 · 回站", "target_xy": [0.0, 0.0], "actual_xy": [0.10226003955281789, 0.08020964594479488], "goal_error_m": 0.129964237357564, "laser": {"valid_returns": 46, "nearest_return_m": 0.948}}], "replans": 5, "demo_obstacle_placed": true, "plan_events": [{"type": "path_invalidated", "pose_xy": [-0.0030281747491244034, -0.007596170320221608], "elapsed_sec": 5.51}, {"type": "path_invalidated", "pose_xy": [0.49463595300454816, -0.4596560592135743], "elapsed_sec": 10.36}, {"type": "path_invalidated", "pose_xy": [1.3158238147791568, 0.8167156491944513], "elapsed_sec": 29.46}, {"type": "path_invalidated", "pose_xy": [3.227576730597256, -0.0376543819610822], "elapsed_sec": 48.61}, {"type": "path_invalidated", "pose_xy": [2.7433914148373955, 0.06843397091932704], "elapsed_sec": 60.66}], "trail_xy": [[-0.013697662681364043, -9.825735072570382e-06], [0.05821692264076736, -0.04286748553875914], [0.13538514781119226, -0.044102472808294824], [0.18180032855490688, -0.11123706433610835], [0.25250180451414306, -0.13137556315044804], [0.28871201812396524, -0.19773727225638582], [0.34443868566224495, -0.24516626387918983], [0.4055771606402767, -0.28909716565498506], [0.4347230660514428, -0.3605670794891059], [0.5022508970150383, -0.40318436809612246], [0.5159003221406084, -0.47454806862793814], [0.5044308270016655, -0.40433288727030886], [0.5150127104310355, -0.32899131765212836], [0.5071089867093026, -0.2592078294894202], [0.47728238411554047, -0.18135139965396474], [0.4723549313281376, -0.10779037976485638], [0.42958509071258777, -0.04877652090625756], [0.47957515622304836, 0.0012423207683980757], [0.4320203364250998, 0.053107395704403086], [0.4537437246807978, 0.12322941161596768], [0.40879430512303516, 0.18542304763835632], [0.43276380585655977, 0.25351738041262006], [0.39256693124058417, 0.3130683779357033], [0.41348037318479236, 0.38360369099705544], [0.4815114726547912, 0.41061355708866754], [0.5048462116670474, 0.47856917683196765], [0.5787515962750466, 0.5158573691937272], [0.5803439260535318, 0.5913151134270506], [0.6557172659034656, 0.6155619156867439], [0.6462737568143201, 0.6863614780821226], [0.7151139292177483, 0.7076389650131938], [0.7851567086264434, 0.7180547271298353], [0.8270059245908855, 0.7820403426282412], [0.8886491493276731, 0.7416123378545281], [0.971158487198484, 0.7972933315430015], [1.046324930137027, 0.7641972670058224], [1.1237286805453617, 0.8062164021357324], [1.192230134755859, 0.8318874663403437], [1.2173389920412667, 0.7632522701268465], [1.2251582924273443, 0.838182801202361], [1.2987857990296199, 0.8288337638994342], [1.3753031894247165, 0.8305756388634622], [1.4458131574892372, 0.8526400060728231], [1.4964441401376816, 0.791638497358775], [1.5064274100330257, 0.8712403630097116], [1.514595370245876, 0.8011369949028444], [1.5649800867647428, 0.7472714718098007], [1.6273305574982746, 0.7126829019691814], [1.6651450820931422, 0.6494056862610683], [1.7337017952501113, 0.6108561160968111], [1.7379709388962503, 0.5381660115164038], [1.8181827104744697, 0.5364928240843052], [1.8721286645623412, 0.47072517711160483], [1.9493148154261566, 0.46286309031858724], [1.9500436499853817, 0.38671065957474615], [2.0188322678469905, 0.3708251025582731], [2.060446257193123, 0.30197229876213594], [2.1281374155060635, 0.26210308111672453], [2.1726643988725836, 0.19293325560174052], [2.2398079795685346, 0.16836224497031918], [2.297180182004298, 0.09163780057140435], [2.3649662231771527, 0.07227863148503719], [2.377126055287449, 0.028845885995982066], [2.441956573684253, 0.05949705705004496], [2.5108681833332516, 0.03452088908328975], [2.584921147064942, 0.047008166942571955], [2.6281692868808326, -0.008050388832504737], [2.653198377091514, 0.06518230983347693], [2.7081337858758334, 0.01750100184960324], [2.7859054212986956, 0.05045687039573022], [2.853069436492954, 0.018187277488206102], [2.915383102707147, 0.07208900267666306], [2.9352223690252224, 0.001027184037676296], [3.0035290182196426, 0.03707393448363054], [3.069212073483625, 0.06975584522276927], [3.078919283750445, -0.005623135877772054], [3.160910149722933, 0.00608272443880392], [3.228774781787297, -0.011747347351135074], [3.1486576985821983, -0.01127725162698616], [3.086269450116971, -0.043716984406015354], [3.0279990625500224, -0.0021843827915881313], [2.9527383879228686, 0.0032680506472079996], [2.8956787660907453, 0.04420819803770224], [2.8109769918321135, 0.0339829705843839], [2.772233560359096, 0.0936244456108637], [2.6950343953267937, 0.11374648691653082], [2.6646452820395177, 0.1820812640424491], [2.592096611658665, 0.1937690418136116], [2.5704731616365217, 0.2671852706534012], [2.5119430583195, 0.31187996902899473], [2.478865733385844, 0.3770500724884811], [2.4372214576818467, 0.43412905556337383], [2.391553925344796, 0.49078686424426704], [2.366819725800707, 0.5610332303415133], [2.3015088702587447, 0.5877426763261033], [2.2856109264471893, 0.6586549980912352], [2.2098766610587806, 0.6849258569742669], [2.186165828521092, 0.7661386125363868], [2.119339788008608, 0.8017874951221633], [2.102087187329937, 0.8715488795819009], [2.0460898852665954, 0.9172873884791896], [2.0183264290489924, 0.9900974443738134], [1.9415549577101163, 1.0192947406169708], [1.9589984868742087, 1.0892733454167567], [1.9059966518551448, 1.140959505476913], [1.9673955363928068, 1.1792921186676448], [1.9331565832104023, 1.2492971981178578], [1.949264880063903, 1.3197984792878403], [1.8992914994396415, 1.3774754842199959], [1.9562379229699558, 1.4218519588916725], [1.8876768826590518, 1.4480646946825213], [1.9621543675217121, 1.4612099586570912], [1.9076403748427833, 1.5201880005134545], [1.9177364103068828, 1.5905023819830133], [1.9712069080004724, 1.657041035059443], [1.957425831760847, 1.7356105047365427], [2.0282693451871405, 1.7415106803131961], [2.056678711292374, 1.8134158803100031], [2.0823760206649227, 1.8792072159075848], [2.145499508671562, 1.9254342405495621], [2.2020222316453752, 1.9765493148267121], [2.2587068027197956, 2.0306451794290314], [2.328304361480983, 2.063195141569199], [2.3807639220613805, 2.1225888168707683], [2.4413881147888286, 2.073696586789218], [2.4940329840492654, 2.123647973986661], [2.572348901128544, 2.1271375570334183], [2.6441290733081892, 2.201647969165896], [2.7164156395223364, 2.2076282800671145], [2.7695170146843804, 2.2623878429313864], [2.8662682707132223, 2.297218214846805], [2.906789037462865, 2.360227347648337], [2.9275804546327526, 2.2862278156375875], [3.017692329058275, 2.2992233646499147], [3.089118012345191, 2.28913032237927], [3.115824414359902, 2.357330026836819], [3.2019311060284696, 2.3242988518435284], [3.2478666099702926, 2.270322561715122], [3.267967623772698, 2.3434045421823355], [3.310670381543576, 2.2861769636237064], [3.382926289897404, 2.327051414538578], [3.4488544665444048, 2.2884836544081324], [3.5204300339065124, 2.3319795192185278], [3.5963573298070273, 2.3156865908239506], [3.6752327454934166, 2.319212217716648], [3.7483371410457194, 2.300942501523125], [3.834141056615458, 2.304870545922302], [3.886617386174798, 2.248101748648677], [3.963864140576915, 2.2441783956152603], [4.0219275628391395, 2.2018444117314466], [4.08170372369172, 2.160363026676724], [4.111951384940526, 2.0897133975705007], [4.175163271809664, 2.051647921057609], [4.205869319871643, 1.9843431953866204], [4.209560671766916, 1.9793546495107588], [4.261045196586503, 2.027183614296981], [4.337994823455485, 2.0415513230395743], [4.294498313085134, 2.106064514764691], [4.2309375589596385, 2.1424082191301994], [4.17464622713684, 2.1887443964689113], [4.103288478252425, 2.1787062092255325], [4.033616053067561, 2.2028389381727616], [3.9692126445383034, 2.2325377639748765], [3.900956252196792, 2.20865262952944], [3.861355376826398, 2.271897015861368], [3.7871810372327634, 2.264236164837545], [3.741855449551621, 2.318580739412951], [3.6654047703900705, 2.3052083389411973], [3.612341700921182, 2.3586325813771625], [3.5917554545769828, 2.280879858730173], [3.5598754601035196, 2.3483442862224835], [3.479844806612144, 2.3038783201958193], [3.4255763631548004, 2.3501695388341255], [3.3589758125362286, 2.320656181758865], [3.293715066632446, 2.3461501798162954], [3.260840902492619, 2.284119566687218], [3.2370138271246773, 2.3606757281277004], [3.167667347702689, 2.3314190061810747], [3.100695926386913, 2.3047664258226614], [3.0986409136271225, 2.3768658774824765], [3.1112806733978253, 2.3061182841267067], [3.038450679800363, 2.3073835515624768], [2.9882910732017747, 2.2528817555599905], [2.893700796922079, 2.2357679703780233], [2.858276209536767, 2.1712751544925304], [2.788712679752653, 2.1529365158000306], [2.740788732324792, 2.101840656950942], [2.6850479615704863, 2.058403602644283], [2.6164227494130734, 2.023581801511874], [2.5540964453668566, 1.984065031868988], [2.492046312875496, 1.9355378702516548], [2.434895700853916, 1.8907442653295146], [2.37003013685729, 1.853341985176853], [2.3065483567094507, 1.8139209260945814], [2.240375431741373, 1.7849707047614567], [2.1879561348559924, 1.726237572328666], [2.111520024339496, 1.7061504648265642], [2.0656091109318067, 1.6375659626333248], [1.993354693195706, 1.6318743147580916], [1.9623296342227714, 1.5551150700597556], [1.88642928395319, 1.5469066204818727], [1.8308058328962935, 1.4946436602106068], [1.7715515724249282, 1.447598375060242], [1.7055992307974253, 1.419358786848426], [1.6759372505276895, 1.3559106552116076], [1.6053349849434222, 1.3579443742057955], [1.5679799958991023, 1.2899423430072465], [1.491822206419214, 1.2571345655710418], [1.4372353004136382, 1.2049944791306932], [1.3725855228413895, 1.1626940179920109], [1.3102591740354803, 1.1262144000997907], [1.272671520753036, 1.0662708526307245], [1.1943229379345817, 1.043916677371831], [1.1637991827608187, 0.9790208619652223], [1.087451690555408, 0.985098566918229], [1.0520283170974276, 0.9245791353301157], [0.9973155705738865, 0.876665274622281], [0.939270140165894, 0.83751706292771], [0.9003220868798546, 0.775914110557798], [0.8291021844375094, 0.7584761448739209], [0.8066992068879469, 0.691824939666979], [0.7330719657806669, 0.6877193530796635], [0.691463141393351, 0.6304324167868773], [0.6381154395932946, 0.5783091944534322], [0.5765831662228825, 0.5363681480226198], [0.5354861481927452, 0.47547831420747194], [0.46690951242430323, 0.44898803937311843], [0.4372090584574943, 0.37705104329241196], [0.36677669289591425, 0.37075734810218736], [0.34045203560427995, 0.2973755236319035], [0.2775380945289564, 0.26306140336387507], [0.2274495376879248, 0.2000451514167719], [0.15995868866019397, 0.15880016802523617], [0.12630679232646766, 0.09590030250883681], [0.10226003955281789, 0.08020964594479488]], "occupied_cells": [[1.0, -0.25], [1.0, -0.1499999999999999], [1.0, -0.04999999999999982], [1.0, 0.050000000000000266], [1.0, 0.1499999999999999], [1.0, 0.25], [1.1, -0.25], [1.1, -0.1499999999999999], [1.1, -0.04999999999999982], [1.1, 0.050000000000000266], [1.1, 0.1499999999999999], [1.1, 0.25], [1.2000000000000002, 0.25], [1.3000000000000003, 0.25], [1.4000000000000004, 0.25]], "elapsed_sec": 130.86}, "mission": {"bounds": [-1.5, -2.35, 5.6, 3.1], "obstacles": [[3.15, 0.55, 3.65, 1.75], [4.55, -1.4, 5.05, -0.7]], "stations": [{"name": "站点 A · 配电柜", "xy": [2.5, 0.0]}, {"name": "站点 B · 设备区", "xy": [4.3, 1.9]}, {"name": "起点 · 回站", "xy": [0.0, 0.0]}]}, "metrics": {"stations": 3, "max_error_m": 0.129964237357564, "replans": 5, "distance_m": 17.62391081629017}}, {"report": {"instruction": "把蓝方块放到黄盒子上", "ok": true, "steps": [{"ok": true, "code": "ok", "reason": "completed", "observations": {"blue_cube": [0.24159864290337146, 0.16145747964178803, 0.11499957438943265], "yellow_box": [0.21623998350122378, 0.16064678429119705, 0.04005092876476752]}, "held_object": "", "placement_goal": [0.21623998350122378, 0.16064678429119705, 0.11505092876476752]}]}, "plan": {"instruction": "把蓝方块放到黄盒子上", "actions": [{"target": "blue_cube", "mode": "on_top", "support": "yellow_box", "center": null}], "schema_version": 1}, "metrics": {"steps": 1, "instruction": "把蓝方块放到黄盒子上", "placements": [{"target": "blue_cube", "xy_error_m": 0.025371614722472884, "z_error_m": 5.1354375334877744e-05}]}}, {"report": {"instruction": "把方块分类摆放", "ok": true, "steps": [{"ok": true, "code": "ok", "reason": "completed", "observations": {"red_cube": [0.2910473916853316, -0.10869872119359614, 0.03504096143943247], "cyan_cube": [0.19163129632475168, 0.02083167436557178, 0.03502904104302576], "blue_cube": [0.17188885441885193, 0.1307565053176461, 0.035000004511991645], "purple_cube": [0.301037348982497, 0.02086959582695907, 0.03504468517820722]}, "held_object": "", "placement_goal": [0.17, 0.13, 0.035]}, {"ok": true, "code": "ok", "reason": "completed", "observations": {"red_cube": [0.28456993243531453, 0.13075343525297328, 0.035], "cyan_cube": [0.19167631409714994, 0.02093140192671996, 0.03507097121013816], "blue_cube": [0.17539882883987606, 0.13051581152077707, 0.03507171455619193], "purple_cube": [0.3007394518489243, 0.02086178400774478, 0.03507181864626005]}, "held_object": "", "placement_goal": [0.28, 0.13, 0.035]}, {"ok": true, "code": "ok", "reason": "completed", "observations": {"red_cube": [0.27997644398962473, 0.1303720314798528, 0.035], "cyan_cube": [0.17456815980714882, 0.24075666688529349, 0.035000935834152896], "blue_cube": [0.167796978738368, 0.13019724901485386, 0.035], "purple_cube": [0.3003588617197893, 0.020638514559049116, 0.035]}, "held_object": "", "placement_goal": [0.17, 0.24, 0.035]}, {"ok": true, "code": "ok", "reason": "completed", "observations": {"red_cube": [0.27997147321043536, 0.13050567329359827, 0.03505983897975559], "cyan_cube": [0.17931905546672822, 0.23969733122397366, 0.03502688055406836], "blue_cube": [0.1766356622386735, 0.13018171351468882, 0.03502978407577087], "purple_cube": [0.2845689114105269, 0.24075451947789955, 0.03500002003343225]}, "held_object": "", "placement_goal": [0.28, 0.24, 0.035]}]}, "plan": {"instruction": "把方块分类摆放", "actions": [{"target": "blue_cube", "mode": "on_table", "support": "", "center": [0.17, 0.13, 0.035]}, {"target": "red_cube", "mode": "on_table", "support": "", "center": [0.28, 0.13, 0.035]}, {"target": "cyan_cube", "mode": "on_table", "support": "", "center": [0.17, 0.24, 0.035]}, {"target": "purple_cube", "mode": "on_table", "support": "", "center": [0.28, 0.24, 0.035]}], "schema_version": 1}, "metrics": {"steps": 4, "instruction": "把方块分类摆放", "placements": [{"target": "blue_cube", "xy_error_m": 0.0020347165186441196, "z_error_m": 4.511991641420465e-09}, {"target": "red_cube", "xy_error_m": 0.0046316246764782736, "z_error_m": 0.0}, {"target": "cyan_cube", "xy_error_m": 0.004630402660563074, "z_error_m": 9.358341528931113e-07}, {"target": "purple_cube", "xy_error_m": 0.004630793789381333, "z_error_m": 2.0033432246435723e-08}]}}, {"report": {"instruction": "把方块码垛成2层", "ok": true, "steps": [{"ok": true, "code": "ok", "reason": "completed", "observations": {"cyan_cube": [0.19180576513346653, 0.0212617988193637, 0.035006112560170916], "blue_cube": [0.17055314777164968, 0.1807541256854403, 0.035000479240842874], "red_cube": [0.2911170434595054, -0.10836599798935376, 0.035005715180367464], "purple_cube": [0.3008024791548085, 0.021279542597047115, 0.03502171613626873]}, "held_object": "", "placement_goal": [0.17, 0.18, 0.035]}, {"ok": true, "code": "ok", "reason": "completed", "observations": {"cyan_cube": [0.19181452706273255, 0.02060950240024468, 0.035], "blue_cube": [0.16672387120299376, 0.18006967994810336, 0.035], "red_cube": [0.28456834588004926, 0.1807564798193747, 0.03500047629352987], "purple_cube": [0.30122001220936173, 0.02088939228588383, 0.035]}, "held_object": "", "placement_goal": [0.28, 0.18, 0.035]}, {"ok": true, "code": "ok", "reason": "completed", "observations": {"red_cube": [0.27980294479789836, 0.17978663580422902, 0.03500131601828779], "blue_cube": [0.16286460018814347, 0.17975293880062274, 0.03500958135471785], "cyan_cube": [0.18555602066590776, 0.1782641777713264, 0.10500059548785443], "purple_cube": [0.3007442485831664, 0.020652325005279314, 0.035]}, "held_object": "", "placement_goal": [0.16286460018814347, 0.17975293880062274, 0.10500958135471786]}, {"ok": true, "code": "ok", "reason": "completed", "observations": {"cyan_cube": [0.1851450229841059, 0.17749939551853994, 0.10498890610520734], "blue_cube": [0.16959288769744135, 0.17467893356449088, 0.035], "red_cube": [0.2796387619017468, 0.18007568463762286, 0.035], "purple_cube": [0.30266236415742465, 0.180641719602664, 0.1050002621854971]}, "held_object": "", "placement_goal": [0.2796387619017468, 0.18007568463762286, 0.10500000000000001]}]}, "plan": {"instruction": "把方块码垛成2层", "actions": [{"target": "blue_cube", "mode": "on_table", "support": "", "center": [0.17, 0.18, 0.035]}, {"target": "red_cube", "mode": "on_table", "support": "", "center": [0.28, 0.18, 0.035]}, {"target": "cyan_cube", "mode": "on_top", "support": "blue_cube", "center": [0.17, 0.18, 0.10500000000000001]}, {"target": "purple_cube", "mode": "on_top", "support": "red_cube", "center": [0.28, 0.18, 0.10500000000000001]}], "schema_version": 1}, "metrics": {"steps": 4, "instruction": "把方块码垛成2层", "placements": [{"target": "blue_cube", "xy_error_m": 0.0009352422182097036, "z_error_m": 4.792408428710981e-07}, {"target": "red_cube", "xy_error_m": 0.004630555668263148, "z_error_m": 4.76293529866334e-07}, {"target": "cyan_cube", "xy_error_m": 0.022740206083082276, "z_error_m": 8.98586686343128e-06}, {"target": "purple_cube", "xy_error_m": 0.023030559185771043, "z_error_m": 2.621854970907833e-07}]}}]
+  </script>
+  <script>
+    "use strict";
+    const $ = (id) => document.getElementById(id);
+    const records = JSON.parse($("data").textContent);
+    let request = 0;
+    const title = (d) =>
+      d.mission
+        ? "自主巡检"
+        : d.metrics.steps === 1
+          ? "蓝方块抓放"
+          : d.plan.actions.some((a) => a.support)
+            ? "两层码垛"
+            : "分类摆放";
+    function show(index) {
+      cancelAnimationFrame(request);
+      const d = records[index],
+        r = d.report;
+      document
+        .querySelectorAll("nav button")
+        .forEach((b, i) => b.setAttribute("aria-pressed", i === index));
+      document.querySelector("h1").textContent = title(d) + (d.mission ? " · 轨迹回放" : " · 放置复检");
+      document.querySelector(".brand").textContent =
+        (d.mission ? "GO2" : "RM75") + "　/　GAZEBO FORTRESS";
+      document.querySelector(".tag").textContent = "✓ 任务数据校验通过";
+      $("stage").replaceChildren($(d.mission ? "patrol" : "arm").content.cloneNode(true));
+      $("stats").replaceChildren();
+      if (d.mission) patrolView(d);
+      else armView(d);
+      $("save").onclick = () => {
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(
+          new Blob([JSON.stringify(r, null, 2)], { type: "application/json" }),
+        );
+        link.download = title(d) + ".json";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      };
+    }
+    function patrolView({ report: r, mission: m, metrics: k }) {
+      const trail = r.trail_xy,
+        last = trail.length - 1;
+      const [x0, y0, x1, y1] = m.bounds,
+        scale = Math.min(690 / (x1 - x0), 524 / (y1 - y0));
+      const X = (x) => 380 + (x - (x0 + x1) / 2) * scale,
+        Y = (y) => 295 - (y - (y0 + y1) / 2) * scale;
+      const pt = ([x, y]) => [X(x), Y(y)];
+      stats([
+        ["采样里程", k.distance_m.toFixed(2), "m"],
+        ["巡检耗时", r.elapsed_sec.toFixed(1), "s"],
+        ["最大到站误差", (100 * k.max_error_m).toFixed(1), "cm"],
+        ["重规划", k.replans, "次"],
+      ]);
+      function rect([a, b, c, d], fill, stroke) {
+        draw("rect", {
+          x: X(a),
+          y: Y(d),
+          width: scale * (c - a),
+          height: scale * (d - b),
+          fill,
+          stroke,
+          rx: 5,
+        });
+      }
+      rect(m.bounds, "#0d1925", "#354b60");
+      for (let x = Math.ceil(x0); x <= x1; x++) {
+        draw("line", { x1: X(x), x2: X(x), y1: Y(y0), y2: Y(y1), stroke: "#253748" });
+        draw("text", { x: X(x), y: Y(y0) + 22, fill: "#91a9bc", "text-anchor": "middle" }, x);
+      }
+      for (let y = Math.ceil(y0); y <= y1; y++) {
+        draw("line", { x1: X(x0), x2: X(x1), y1: Y(y), y2: Y(y), stroke: "#253748" });
+        draw("text", { x: X(x0) - 8, y: Y(y) + 5, fill: "#91a9bc", "text-anchor": "end" }, y);
+      }
+      m.obstacles.forEach((b) => rect(b, "#415e77", "#7995ae"));
+      rect([1.05, -0.22, 1.43, 0.22], "#996333", "#ffb86a");
+      const coords = trail.map(pt),
+        line = {
+          fill: "none",
+          "stroke-width": 4,
+          "stroke-linejoin": "round",
+          "stroke-linecap": "round",
+        };
+      draw("polyline", { ...line, points: coords.join(" "), stroke: "#335463" });
+      const path = draw("polyline", { ...line, stroke: "#74edbf" });
+      const lengths = [0];
+      for (let i = 1; i <= last; i++)
+        lengths.push(
+          lengths[i - 1] + Math.hypot(trail[i][0] - trail[i - 1][0], trail[i][1] - trail[i - 1][1]),
+        );
+      function closest(p, start = 0) {
+        let best = start,
+          dist = Infinity;
+        for (let j = start; j <= last; j++) {
+          const d = Math.hypot(trail[j][0] - p[0], trail[j][1] - p[1]);
+          if (d < dist) {
+            dist = d;
+            best = j;
+          }
+        }
+        return best;
+      }
+      let next = 0;
+      const visits = r.visited.map((v, i) => {
+        const [x, y] = pt(v.target_xy),
+          index = closest(v.actual_xy, next);
+        next = Math.min(last, index + 1);
+        draw("circle", {
+          cx: x,
+          cy: y,
+          r: 15,
+          fill: "none",
+          stroke: "#8ad9ff",
+          "stroke-dasharray": "3 3",
+        });
+        draw(
+          "text",
+          {
+            x,
+            y: y - 25,
+            "text-anchor": "middle",
+            fill: "#d7f0ff",
+            "font-size": 19,
+            "font-weight": 700,
+          },
+          String(i + 1).padStart(2, "0"),
+        );
+        const button = document.createElement("button"),
+          name = document.createElement("b"),
+          info = document.createElement("small"),
+          laser = document.createElement("small");
+        name.textContent = i + 1 + "　" + v.station;
+        info.textContent =
+          "到站误差 " +
+          (v.goal_error_m * 100).toFixed(1) +
+          " cm　·　最近回波 " +
+          v.laser.nearest_return_m.toFixed(2) +
+          " m";
+        laser.textContent = "实测位置  (" + v.actual_xy.map((n) => n.toFixed(2)).join(", ") + ") m";
+        button.className = "station";
+        button.append(name, info, laser);
+        button.onclick = () => seek(index);
+        $("stations").append(button);
+        return { button, index };
+      });
+      $("count").textContent = "巡检站点　" + visits.length + " / " + r.stations_total;
+      const dot = draw("circle", { r: 8, fill: "#74edbf", stroke: "#fff", "stroke-width": 3 });
+      const range = $("progress");
+      range.max = last;
+      let frame = last,
+        running = false,
+        previous = 0,
+        eventIndex = 0;
+      function render() {
+        const i = Math.round(frame);
+        range.value = i;
+        path.setAttribute("points", coords.slice(0, i + 1).join(" "));
+        dot.setAttribute("cx", coords[i][0]);
+        dot.setAttribute("cy", coords[i][1]);
+        $("distance").textContent = lengths[i].toFixed(2) + " m";
+        for (const v of visits) v.button.classList.toggle("active", v.index === i);
+      }
+      function seek(i) {
+        cancelAnimationFrame(request);
+        running = false;
+        frame = i;
+        $("play").textContent = i === last ? "回放" : "播放";
+        render();
+      }
+      function tick(now) {
+        frame = Math.min(last, frame + ((now - previous) * Number($("speed").value) * last) / 18000);
+        previous = now;
+        if (frame >= last) {
+          seek(last);
+          return;
+        }
+        render();
+        request = requestAnimationFrame(tick);
+      }
+      $("play").onclick = () => {
+        if (running) {
+          seek(frame);
+          return;
+        }
+        if (frame >= last) frame = 0;
+        running = true;
+        $("play").textContent = "暂停";
+        previous = performance.now();
+        request = requestAnimationFrame(tick);
+      };
+      range.oninput = () => seek(Number(range.value));
+      const events = r.plan_events.filter((e) => e.pose_xy);
+      $("detail").textContent = "临时货箱已投放。点击定位事件，依次查看原路径失效时的位置。";
+      $("event").disabled = !events.length;
+      $("event").onclick = () => {
+        const e = events[eventIndex];
+        seek(closest(e.pose_xy));
+        $("detail").textContent =
+          "第 " +
+          (eventIndex + 1) +
+          " / " +
+          events.length +
+          " 次 · " +
+          e.elapsed_sec.toFixed(2) +
+          " 秒 · 原路径净空不足";
+        eventIndex = (eventIndex + 1) % events.length;
+      };
+      render();
+    }
+    function draw(tag, attrs, label) {
+      const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
+      if (label !== undefined) el.textContent = label;
+      document.querySelector("svg").append(el);
+      return el;
+    }
+    function stats(values) {
+      for (const [label, n, unit] of values) {
+        const div = document.createElement("div"),
+          small = document.createElement("small"),
+          num = document.createElement("strong"),
+          u = document.createElement("span");
+        small.textContent = label;
+        num.textContent = n + " ";
+        u.textContent = unit;
+        num.append(u);
+        div.append(small, num);
+        $("stats").append(div);
+      }
+    }
+    function armView({ report: r, plan, metrics: k }) {
+      const colors = {
+        blue_cube: "#559fff",
+        red_cube: "#fb736f",
+        cyan_cube: "#36d6cb",
+        purple_cube: "#ba91fa",
+        yellow_box: "#ecba51",
+      };
+      const labels = {
+        blue_cube: "蓝方块",
+        red_cube: "红方块",
+        cyan_cube: "青方块",
+        purple_cube: "紫方块",
+        yellow_box: "黄盒子",
+      };
+      const mm = (v) => (v > 0 && v < 0.00005 ? "<0.1" : (v * 1000).toFixed(1));
+      const max = (key) => Math.max(...k.placements.map((p) => p[key]));
+      stats([
+        ["放置步骤", k.steps, "次"],
+        ["视觉复检", k.steps + "/" + k.steps, "通过"],
+        ["最大水平误差", mm(max("xy_error_m")), "mm"],
+        ["最大高度误差", mm(max("z_error_m")), "mm"],
+      ]);
+      $("count").textContent = r.instruction;
+      const items = k.placements.map((p, i) => {
+        const a = plan.actions[i],
+          step = r.steps[i],
+          pos = step.observations[p.target];
+        const button = document.createElement("button"),
+          name = document.createElement("b"),
+          text = document.createElement("small");
+        name.textContent =
+          i + 1 + "　" + labels[p.target] + " → " + (a.support ? labels[a.support] + " 顶面" : "台面");
+        text.textContent =
+          "水平误差 " + mm(p.xy_error_m) + " mm　·　高度误差 " + mm(p.z_error_m) + " mm";
+        button.className = "station";
+        button.append(name, text);
+        button.onclick = () => select(i);
+        $("stations").append(button);
+        return { pos, label: p.target, button, goal: step.placement_goal };
+      });
+      if (plan.actions[0].support === "yellow_box")
+        items.unshift({ pos: r.steps[0].observations.yellow_box, label: "yellow_box" });
+      const center = [0, 1].map((j) => items.reduce((v, item) => v + item.pos[j], 0) / items.length);
+      function project(x, y, z) {
+        return [
+          380 + ((x - center[0]) * 0.9 - (y - center[1]) * 0.72) * 1450,
+          300 + ((x - center[0]) * 0.36 + (y - center[1]) * 0.45 - z) * 1450,
+        ];
+      }
+      function polygon(points, fill, stroke, opacity = 1) {
+        draw("polygon", {
+          points: points.map((p) => project(...p)).join(" "),
+          fill,
+          stroke,
+          opacity,
+          "stroke-linejoin": "round",
+        });
+      }
+      function square(x, y, z, dx, dy) {
+        return [
+          [x - dx, y - dy, z],
+          [x + dx, y - dy, z],
+          [x + dx, y + dy, z],
+          [x - dx, y + dy, z],
+        ];
+      }
+      function cube(item, active) {
+        const [x, y, z] = item.pos,
+          c = colors[item.label],
+          box = item.label === "yellow_box",
+          w = box ? 0.05 : 0.035,
+          h = box ? 0.04 : 0.035;
+        const lo = square(x, y, z - h, w, w),
+          hi = square(x, y, z + h, w, w),
+          edge = active ? "#ffffff" : "#32465c";
+        for (const [i, j, shade] of [
+          [1, 2, 0.45],
+          [2, 3, 0.22],
+        ]) {
+          const pts = [lo[i], lo[j], hi[j], hi[i]];
+          polygon(pts, c, edge);
+          polygon(pts, "#061224", "none", shade);
+        }
+        polygon(hi, c, edge);
+        const [px, py] = project(x, y, z + h);
+        draw(
+          "text",
+          {
+            x: px,
+            y: py + 5,
+            fill: "#101c29",
+            "font-size": 15,
+            "font-weight": 700,
+            "text-anchor": "middle",
+          },
+          labels[item.label],
+        );
+      }
+      function select(i) {
+        const item = items.filter((it) => it.button)[i];
+        document.querySelector("svg").replaceChildren();
+        const [cx, cy] = center;
+        polygon(square(cx, cy, 0, 0.16, 0.13), "#172e40", "#678199");
+        for (let t = -0.1; t < 0.11; t += 0.05) {
+          for (const [a, b] of [
+            [
+              [cx + t, cy - 0.13, 0],
+              [cx + t, cy + 0.13, 0],
+            ],
+            [
+              [cx - 0.16, cy + t, 0],
+              [cx + 0.16, cy + t, 0],
+            ],
+          ]) {
+            const [x1, y1] = project(...a),
+              [x2, y2] = project(...b);
+            draw("line", { x1, y1, x2, y2, stroke: "#335367" });
+          }
+        }
+        const visible = items.slice(0, items.indexOf(item) + 1);
+        for (const obj of visible.sort((a, b) => a.pos[2] - b.pos[2] || a.pos[1] - b.pos[1]))
+          cube(obj, obj === item);
+        for (const obj of items) if (obj.button) obj.button.classList.toggle("active", obj === item);
+        const xyz = (p) => "(" + p.map((x) => x.toFixed(3)).join(", ") + ")";
+        $("point").textContent = "目标 " + xyz(item.goal) + "　实测 " + xyz(item.pos);
+      }
+      select(k.steps - 1);
+    }
+    if (records.length > 1)
+      records.forEach((d, i) => {
+        const button = document.createElement("button");
+        button.textContent = title(d);
+        button.onclick = () => show(i);
+        document.querySelector("nav").append(button);
+      });
+    show(0);
+  </script>
+</html>

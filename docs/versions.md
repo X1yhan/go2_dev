@@ -16,7 +16,7 @@
 | realsense-ros | 4.58.4 (ros2-master) | Desktop/realsense-ros (GitHub IntelRealSense) | third_party/，D435i 驱动 + 描述包（模型用 apt 的 realsense2_description，驱动留给真机） |
 | dh_gripper_ros | ROS1 catkin 快照 | Desktop/dh_gripper_ros | third_party/，大寰夹爪（AG95/AG145/PGC140/DH3 URDF + 串口驱动/消息，实物 AG95） |
 | aioice (patched) | go2 分支快照 2026-09-21 | github.com/legion1581/aioice | third_party/go2_ros2_sdk/go2_robot_sdk/external_lib/，GitHub zip 不含子模块，已单独补全 |
-| go2_description | 1.0.0 | 本仓库 | 仿真/模型/步态包 |
+| go2_description | 1.0.0 | 本仓库 | Go2 模型与 RViz 展示 |
 | realsense2_description | apt (ros-humble) | /opt/ros/humble/share | D435i 模型/TF，vision_sim 使用 |
 | vision_sim | 0.1.0 | 本仓库 | 独立视觉仿真验证环境 |
 

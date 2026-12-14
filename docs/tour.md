@@ -10,45 +10,23 @@
 
 ## 0. 一句话理解这个项目
 
-让一台 Unitree Go2 在仿真里完成 **走 → 看 → 抓**：
+当前验收包括独立 Go2 巡检和独立 RM75 臂台。整机走、看、抓仍是独立的研究场景。演示从 [项目首页](../README.md) 和 `scripts/lab.py` 开始。
 
 ```
 Go2 四足（走）  →  狗载相机+雷达（看）  →  RM75 机械臂（抓）
 ```
 
-这三件事各自独立，但共享同一台机器人模型。所以仓库里不是"一个程序"，而是**三组能力、两种运行形态**：
+## 1. 目录地图
 
-| 运行形态 | 入口 | 用途 |
+| 方向 | 在 `ros2_ws/src/` 下查看 | 启动方式 |
 |---|---|---|
-| **整车**（狗 + 臂 + 相机） | `launch/gazebo.launch.py` | 演示"狗走过去、低头抓"，也用于真机移植前的验证 |
-| **独立臂台**（一张桌子 + 机械臂） | `launch/arm_bench.launch.py` | 日常调抓取。启动快、基座不动、相机固定，改一行看一眼不用等整车 |
+| Go2 | `go2_description`、`go2_control`、`go2_navigation` | `./lab go2 patrol` |
+| RM75 | `rm75_description`、`rm75_control`、`rm75_manipulation` | `./lab rm75 pick-place` |
+| 整机 | `mobile_manipulation` | `ros2 launch mobile_manipulation gazebo.launch.py` |
+| 公共仿真 | `robot_sim_common` | 由各场景导入 |
+| 视觉 | `go2_vision`、`vision_sim` | 见[启动手册](running.md) |
 
-**为什么要有第二种？** 因为整车的抓取会被步态干扰：狗在喘气、底盘在晃、相机跟着抖。调抓取算法时，你希望 "失败" 只可能来自算法，不来自狗站不稳。`arm_bench` 把狗摘掉，只留臂 + 一张绿台面 + 一个蓝方块和一个黄盒子，启动从 40 秒降到 20 秒，日志也干净。这就是它存在的唯一理由。
-
----
-
-## 1. 目录地图（为什么长这样）
-
-```
-go2_dev/
-├── ros2_ws/src/          三个 ROS 2 包（真正的代码）
-│   ├── go2_description/  机器人模型 + 仿真 + 机械臂 + 抓取  ← 主战场
-│   ├── go2_vision/       狗载视觉（相机 + 雷达融合、伺服跟随）
-│   └── vision_sim/       独立的视觉实验台（最早期的东西）
-├── scripts/              给人用的 shell 脚本（启动/清理/检查）
-├── docs/                 文档
-└── third_party/          gitignore，只在 Ubuntu 那台机器上有（RM75 的 URDF/mesh、Unitree SDK）
-```
-
-### 为什么是三个包，不是一个？
-
-ROS 2 里 **包的边界 ≈ 消息类型的边界**。`go2_vision` 定义了自己的 `TargetDetection.msg`，别的东西想用这个类型，就必须 `depend` 这个包。如果全塞一个包，任何人想读一个检测结果就得把 URDF、Gazebo、MoveIt 全部依赖装上。
-
-所以拆包的真实标准不是"功能大不大"，而是：**"别人要复用我，最少需要装什么？"**
-
-- `vision_sim` 和 `go2_vision` 各有一份 `TargetDetection.msg`（内容一样）—— 这不是手滑，是刻意的隔离：视觉实验台不该逼你装狗的东西。代价是两份定义要手动同步，这就是一笔债（`architecture.md` §4 记着）。
-
----
+根目录 `scripts/` 负责任务启动、验收和回放。下表的臂台文件相对 `rm75_manipulation/`。各包如何组合见[依赖关系](architecture.md)。
 
 ## 2. 按"我想干什么"找文件
 
@@ -62,7 +40,7 @@ ROS 2 里 **包的边界 ≈ 消息类型的边界**。`go2_vision` 定义了自
 | 改中文说法（"搁到"/"摆到"） | `scripts/arm_bench/language.py` | 纯字符串解析，和 ROS 无关 |
 | 改相机内参/外参/话题名 | `launch/arm_bench.launch.py` | 所有接线都在 launch 里 |
 | 改桌子和物体的位置 | `worlds/arm_bench.sdf` | 仿真世界的真值在这里 |
-| 改狗怎么走 | `scripts/go2_trot.py` | 步态生成器 |
+| 改狗怎么走 | `go2_control/scripts/go2_trot.py` | 步态生成器 |
 | 加一个会发布的新节点 | 新建 `.py` + **改 `CMakeLists.txt`** | 见下面 §3.5，这一步最容易忘 |
 
 ---
@@ -80,23 +58,19 @@ ROS 2 里 **包的边界 ≈ 消息类型的边界**。`go2_vision` 定义了自
 
 因为 `vision_sim` 先有，`go2_vision` 是把它的逻辑搬到狗上、再加点云融合和 TF 得到的。搬的时候图快，直接复制。
 
-三个同名脚本的实际差值：
+三个同名脚本的差异：
 
 | 文件 | vision_sim | go2_vision | 差别 |
 |---|---|---|---|
-| `target_localizer.py` | 231 行 | 369 行 | 狗载版多了雷达融合和地面平面 |
+| `target_localizer.py` | 深度图 | 点云与地面拟合 | 狗载定位算法在 `go2_perception/localization.py` |
 | `eval_monitor.py` | 111 | 138 | 指标口径不同 |
 | `target_director.py` | 141 | 136 | 场景不同 |
 
-**现在别急着合并**：一个是实验台、一个是产品线，合并前得先确认两边的真值源能对齐。这条结论写在 `architecture.md` §9。
+**现在别急着合并**：一个是实验台、一个是产品线，合并前得先确认两边的真值源能对齐。这条结论写在 `history/architecture.md` §9。
 
-### 3.3 为什么所有代码都堆在 `scripts/`，不建节点包？
+### 3.3 节点和可复用模块怎么安装？
 
-因为这是"先能跑"的项目。ROS 2 的 `ament_python` 包需要 `setup.py` + `entry_points` + 每次改名字重新 build；而 `scripts/` 里放 `xxx.py`，`ros2 run 包名 xxx.py` 直接跑。
-
-代价有两个，都要付：
-1. **安装靠白名单**（见 3.5）。
-2. **目录不是模块**，想 import 就得自己折腾 `sys.path` —— 这就是为什么 `arm_bench_visual_grasp.py` 顶部有一行 `sys.path.insert`。
+每个包在自己的 `CMakeLists.txt` 里安装节点。跨包复用的模型和控制模块通过 `ament_cmake_python` 安装，导航和工作台的内部算法跟随各自的节点安装。
 
 ### 3.4 为什么用 `--symlink-install`？
 
@@ -111,8 +85,7 @@ ROS 2 里 **包的边界 ≈ 消息类型的边界**。`go2_vision` 定义了自
 ```cmake
 install(PROGRAMS
   scripts/go2_trot.py
-  scripts/arm_bench_visual_grasp.py
-  ...（共 11 个）
+  scripts/go2_teleop.py
   DESTINATION lib/${PROJECT_NAME})
 ```
 
@@ -185,13 +158,13 @@ base_link ── Link1..Link7 ── camera_depth_optical_frame
 
 ```bash
 # ① 纯函数回归：不需要 ROS、不需要 Gazebo，1 秒出结果
-python3 ros2_ws/src/go2_description/scripts/test_arm_bench_pure.py
+python3 ros2_ws/src/rm75_manipulation/scripts/test_arm_bench_pure.py
 
 # ② 分层检查：三条铁律，违反就退出码 1
 ./scripts/check_layers.sh
 
 # ③ 起独立臂台（在 Ubuntu 桌面终端运行）
-./scripts/start_arm_manual.sh
+./lab rm75 pick-place
 ```
 
 **为什么强调前两条能离线跑？** 因为"能离线验证"是被刻意设计出来的：`geometry.py`、`scene.py`、`objects.py`、`language.py` 全部只用标准库或纯 numpy，不 import ROS。你在 Mac 上就能验算法，不用等 Ubuntu 那台机器。
@@ -200,49 +173,7 @@ python3 ros2_ws/src/go2_description/scripts/test_arm_bench_pure.py
 
 ## 6. 文件速查表
 
-### `ros2_ws/src/go2_description/` —— 模型、仿真、臂
-
-| 文件 | 行数 | 干什么 |
-|---|---|---|
-| `CMakeLists.txt` | 25 | 安装规则。新节点要加进 `PROGRAMS` |
-| `package.xml` | — | 依赖声明（`moveit_msgs`、`ros_gz_*`、`controller_manager` 等） |
-| `urdf/go2_description.urdf` | 760 | 官方 Go2 模型（mesh + 关节） |
-| `xacro/robot.xacro` | 135 | 参数化模型入口，拼四条腿 |
-| `xacro/leg.xacro` | 272 | 一条腿（hip/thigh/calf 三段） |
-| `xacro/gazebo.xacro` | 257 | Gazebo 插件与传感器标签 |
-| `xacro/const.xacro` | 159 | 尺寸、质量、限位常量 |
-| `xacro/transmission.xacro` | 42 | 关节传动（ros2_control 需要） |
-| `dae/*.dae` | — | 腿部外观 mesh（7 个） |
-| `worlds/go2_sim.sdf` | 167 | 整车仿真世界（地面 + 一个球 `grasp_ball`） |
-| `worlds/arm_bench.sdf` | 275 | 独立臂台世界（6 个 model：地面、0.9x0.8m 桌、4 个可抓物体）。**物体坐标的真值在这** |
-| `launch/gazebo.launch.py` | 456 | 整车：模型 + `ros2_control` + 相机 + 桥接 + 可选臂 |
-| `launch/arm_bench.launch.py` | 430 | 独立臂台：臂 + 桌 + 相机 + 抓手插件 + 4 路 odometry 桥 |
-| `launch/arm_moveit.launch.py` | 121 | `move_group`（`use_sim_time:=true`，忘了会规划失败） |
-| `launch/display.launch.py` | 52 | 只在 RViz 里看狗，不起物理 |
-| `launch/display_arm.launch.py` | 141 | 只在 RViz 里看臂（需要 `third_party` 的 RM75 真实 URDF） |
-| `config/go2_controllers.yaml` | — | 只有狗时的控制器 |
-| `config/go2_arm_controllers.yaml` | 66 | 狗 + 臂 |
-| `config/arm_controllers.yaml` | 47 | 独立臂台 |
-| `config/robot_control.yaml` | 70 | ROS 1 风格旧配置，历史遗留，现在不用 |
-| `config/joint_names_go2_description.yaml` | — | 关节名清单（供 MoveIt/控制器对齐） |
-| `rviz/*.rviz` | — | 四套 RViz 布局（狗 / 传感器 / 臂 / 检查关节） |
-
-### `scripts/`（包内）—— 可执行节点
-
-| 文件 | 行数 | 干什么 |
-|---|---|---|
-| `go2_trot.py` | 181 | trot 步态：订阅 `/cmd_vel`，发关节目标 |
-| `go2_teleop.py` | 80 | 键盘控制狗移动 |
-| `build_arm_model.py` | 283 | 把 RM75 URDF + 简化夹爪 + 相机拼成一台臂（被抓取物要用） |
-| `arm_bench_visual_grasp.py` | 36 | **薄壳**：解析参数 → 交给 `arm_bench.grasp` |
-| `arm_bench_language.py` | 137 | **薄壳**：中文 REPL → 调 `arm_bench.language` + 起子进程 |
-| `arm_bench_planning_scene.py` | 128 | 把桌子和物体告诉 MoveIt（订阅 odometry 拿真位置） |
-| `arm_bench_object_detector.py` | 184 | HSV 检测 → `Detection2DArray` + 标注图 |
-| `arm_bench_home.py` | 67 | 开机把臂摆到 forward 姿态、张开夹爪 |
-| `arm_bench_teleop.py` | 206 | 键盘摇臂（选关节 / 调步长 / 开关爪） |
-| `grasp_ball.py` | 277 | 早期抓球 demo（固定球位），现在是回归用例 |
-| `chase_grasp.py` | 466 | 追运动中的球并拦截抓取（含翻倒看门狗） |
-| `test_arm_bench_pure.py` | 133 | **纯函数回归**，不需要 ROS |
+[包名与入口速查](architecture.md#从哪里开始改)列出了模型、控制器、仿真和节点的归属。下列工作台路径相对 `rm75_manipulation/`。
 
 ### `scripts/arm_bench/` —— 分层后的包（11 个文件；整个臂台脚本约 3.3k 行）
 
@@ -265,11 +196,12 @@ python3 ros2_ws/src/go2_description/scripts/test_arm_bench_pure.py
 |---|---|---|
 | `msg/TargetDetection.msg` | — | 检测结果（含 3D 点与置信度） |
 | `msg/TargetObservation.msg` | — | 融合后的观测（含世界坐标） |
-| `scripts/target_localizer.py` | 369 | **核心**：检测框 + 点云 + 地面平面 → 目标三维位置（rms 2.6cm） |
+| `scripts/target_localizer.py` | — | TF、滤波和三维位置发布 |
+| `scripts/go2_perception/` | — | 红球分割、几何变换、地面拟合与三维定位 |
 | `scripts/object_3d_localizer.py` | 149 | 轻量版：只用深度反投影（不碰点云） |
 | `scripts/yolo_detector.py` | 159 | YOLO 检测器，替代 HSV（输出同一种 msg） |
-| `scripts/ball_detector.py` | 81 | HSV 红球检测（最小可用版） |
-| `scripts/calib_check.py` | 275 | 标定自检：点云投到图像、拟合地面、反算球心 |
+| `scripts/ball_detector.py` | — | HSV 红球检测（最小可用版） |
+| `scripts/calib_check.py` | — | 标定自检：点云投到图像、拟合地面、反算球心 |
 | `scripts/eval_monitor.py` | 138 | 评估：融合定位 vs 真值对账 |
 | `scripts/target_director.py` | 136 | 让目标按脚本轨迹动（static/line/sine/circle），同时发真值 |
 | `scripts/visual_servo.py` | 180 | 视觉伺服：`/cmd_vel` 闭环跟目标 |
@@ -292,7 +224,7 @@ python3 ros2_ws/src/go2_description/scripts/test_arm_bench_pure.py
 | `start_arm_manual.sh` | 启动 Gazebo、MoveIt RViz 和规划场景 |
 | `start_pick_place.sh`、`start_palletize.sh`、`start_sort.sh` | 分别演示抓放、码垛、分类 |
 | `start_arm_bench.sh` | 启动独立臂台和中文交互终端 |
-| `kill_sim.sh` | 清理仿真进程。**它是全局 pkill，会连别人的仿真一起杀** |
+| `kill.sh` / `kill_sim.sh` | 清理当前用户的 Gazebo 和项目仿真进程，支持 `--dry-run` 预览 |
 | `check_layers.sh` | 三条铁律检查（见 `architecture.md` §6） |
 
 ### `docs/`
@@ -306,12 +238,12 @@ python3 ros2_ws/src/go2_description/scripts/test_arm_bench_pure.py
 | `versions.md` | 50 | 版本号对不上时 |
 | `dev_process_2026-10-30.md` | 550 | 某次功能开发的完整过程记录 |
 | `tour.md` | 本文 | 认路 |
-| `architecture.html` | — | 上面那份的图解版，浏览器打开 |
+| `architecture.html` | — | 历史分层图解，当前结构见 architecture.md |
 
 ---
 
 ## 7. 三句话记住这个仓库
 
-1. **三种能力（走/看/抓）× 两种形态（整车/独立臂）**，所有文件都能归到这张表里。
+1. 先选 Go2、RM75 或整机，再定位模型、控制和任务包。
 2. **接线在 launch，真值在 world.sdf，算法在 scripts**。找 bug 时先问"这是接线问题、场景问题，还是算法问题"。
 3. **能离线验证的才是能长期活下来的**。`test_arm_bench_pure.py` 和 `check_layers.sh` 是这仓库里最便宜的两个保险。

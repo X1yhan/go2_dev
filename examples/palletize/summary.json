@@ -1,0 +1,30 @@
+{
+  "passed": true,
+  "task": "palletize",
+  "metrics": {
+    "steps": 4,
+    "instruction": "把方块码垛成2层",
+    "placements": [
+      {
+        "target": "blue_cube",
+        "xy_error_m": 0.0009352422182097036,
+        "z_error_m": 4.792408428710981e-07
+      },
+      {
+        "target": "red_cube",
+        "xy_error_m": 0.004630555668263148,
+        "z_error_m": 4.76293529866334e-07
+      },
+      {
+        "target": "cyan_cube",
+        "xy_error_m": 0.022740206083082276,
+        "z_error_m": 8.98586686343128e-06
+      },
+      {
+        "target": "purple_cube",
+        "xy_error_m": 0.023030559185771043,
+        "z_error_m": 2.621854970907833e-07
+      }
+    ]
+  }
+}

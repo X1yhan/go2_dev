@@ -8,7 +8,7 @@ from unittest.mock import patch
 ROOT=Path(__file__).resolve().parents[1]
 class VlaEntryTests(unittest.TestCase):
     def test_initial_run_is_scan_only_before_any_policy_action(self):
-        spec=importlib.util.spec_from_file_location('vla_entry',ROOT/'ros2_ws/src/go2_description/scripts/arm_bench_vla.py')
+        spec=importlib.util.spec_from_file_location('vla_entry',ROOT/'ros2_ws/src/rm75_manipulation/scripts/arm_bench_vla.py')
         module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
         events=[]
         class Parameter:

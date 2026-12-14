@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -eo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$root"
+
+# A local venv is for offline tools. ROS must use Humble's system Python.
+if [[ -z "${PYTHON_BIN:-}" && -x .venv/bin/python ]]; then
+    export PYTHON_BIN="$root/.venv/bin/python"
+fi
+case "${1:-}" in
+    go2|rm75|patrol|pick-place|sort|palletize|doctor)
+        if [[ -r /opt/ros/humble/setup.bash ]]; then
+            source /opt/ros/humble/setup.bash
+            export ROS_LOCALHOST_ONLY=1
+            exec /usr/bin/python3 -m scripts.lab "$@"
+        fi ;;
+esac
+exec "${PYTHON_BIN:-python3}" -m scripts.lab "$@"

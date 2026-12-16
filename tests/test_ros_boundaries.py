@@ -154,3 +154,31 @@ class RosBoundaryTests(unittest.TestCase):
                           'subprocess': NS(run=publish, SubprocessError=RuntimeError)})
         self.assertTrue(release(skills, 'detach', 'blue_cube'))
         self.assertEqual(len(messages), 2)
+
+
+def test_pose_replan_only_for_unexecuted_invalid_plan():
+    send = method('skills.py', 'ArmSkills', 'send', {'time': time, 'rclpy': NS()})
+    for status, code, points, second, expected, count in [
+        (6, -2, [], 1, True, 2),
+        (6, -2, [], -2, False, 2),
+        (6, -2, [1], 1, False, 1),
+        (6, -4, [], 1, False, 1),
+        (5, -2, [], 1, False, 1),
+    ]:
+        calls = []
+
+        def submit(goal):
+            calls.append(goal)
+            val = code if len(calls) == 1 else second
+            trajectory = NS(joint_trajectory=NS(points=points),
+                            multi_dof_joint_trajectory=NS(points=[]))
+            result = NS(error_code=NS(val=val, INVALID_MOTION_PLAN=-2),
+                        executed_trajectory=trajectory)
+            outcome = NS(status=4 if val == 1 else status, result=result)
+            return Future(NS(accepted=True, get_result_async=lambda: Future(outcome)))
+
+        client = NS(wait_for_server=lambda **kw: True, send_goal_async=submit)
+        arm = NS(node=NS(get_logger=lambda: NS(warn=lambda msg: None)))
+        arm.send = lambda *args: send(arm, *args)
+        assert send(arm, client, NS(), 1, retry_invalid_plan=True) is expected
+        assert len(calls) == count

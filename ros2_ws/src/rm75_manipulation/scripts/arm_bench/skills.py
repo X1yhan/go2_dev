@@ -74,7 +74,7 @@ class ArmSkills:
                                      w=quat[3])
         return msg
 
-    def send(self, client, goal, success_val):
+    def send(self, client, goal, success_val, *, retry_invalid_plan=False):
         """Execute one action; cancel active or late-accepted goals on failure."""
         if not client.wait_for_server(timeout_sec=20):
             return False
@@ -103,6 +103,13 @@ class ArmSkills:
                 return False
             outcome = result.result()
             complete = True
+            # Only replan an aborted pose goal with no executed motion.
+            if (retry_invalid_plan and outcome is not None and outcome.status == 6
+                    and outcome.result.error_code.val == outcome.result.error_code.INVALID_MOTION_PLAN
+                    and not outcome.result.executed_trajectory.joint_trajectory.points
+                    and not outcome.result.executed_trajectory.multi_dof_joint_trajectory.points):
+                self.node.get_logger().warn('Invalid motion plan before execution; replanning once')
+                return self.send(client, goal, success_val)
             if outcome is None or outcome.status != 4:  # STATUS_SUCCEEDED
                 return False
             code = outcome.result.error_code
@@ -186,7 +193,7 @@ class ArmSkills:
         constraints.position_constraints.append(position_constraint)
         constraints.orientation_constraints.append(orientation)
         req.goal_constraints.append(constraints)
-        return self.send(self.move, goal, 1)
+        return self.send(self.move, goal, 1, retry_invalid_plan=True)
 
     def move_to_joint(self, positions):
         """Free-space plan to a joint configuration of the arm."""

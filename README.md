@@ -1,6 +1,6 @@
 # Go2 + RM75 实验室仿真
 
-[打开四项实验的互动回放](examples/index.html) · [环境搭建](docs/setup.md) · [架构与扩展](docs/architecture.md) · [验收记录](docs/lab-validation.md)
+[打开四项实验的互动回放](examples/index.html) · [环境搭建](docs/setup.md) · [架构与扩展](docs/architecture.md) · [验收记录](docs/lab-validation.md) · [RM75-6F 实机与 SDK](docs/rm75-6f.md)
 
 用 Go2 演示遇到临时障碍后如何绕行，用独立 RM75 工作台演示视觉定位、运动规划和放置复检。两个场景可分别运行。四项预设都不需要真机、YOLO 权重或云服务。
 
